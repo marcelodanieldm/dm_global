@@ -1,0 +1,837 @@
+{
+ "nodes": [
+  {
+   "parameters": {
+    "content": "## VENTAS-06 · Pagos\nRecibe las notificaciones (?p=mp o ?p=dlocal), consulta el pago al proveedor (no confía en el aviso), actualiza Pagos y Suscripciones, da de alta en el CRM, avisa al equipo y al cliente.",
+    "height": 180,
+    "width": 520,
+    "color": 5
+   },
+   "id": "cbe012a0-0cb7-4c31-8579-0f1c330d08bf",
+   "name": "Nota 0",
+   "type": "n8n-nodes-base.stickyNote",
+   "typeVersion": 1,
+   "position": [
+    2960,
+    368
+   ]
+  },
+  {
+   "parameters": {
+    "httpMethod": "POST",
+    "path": "ventas-pagos",
+    "options": {}
+   },
+   "id": "5ae5d534-126d-4cdd-81eb-de1f2dba07f6",
+   "name": "Notificación de pago",
+   "type": "n8n-nodes-base.webhook",
+   "typeVersion": 2,
+   "position": [
+    3200,
+    784
+   ],
+   "webhookId": "6179aa9e-b9b1-4d45-b052-2feb0a11e8de"
+  },
+  {
+   "parameters": {
+    "conditions": {
+     "options": {
+      "caseSensitive": true,
+      "leftValue": "",
+      "typeValidation": "loose",
+      "version": 1
+     },
+     "conditions": [
+      {
+       "id": "bcafe689-e5b2-4240-af07-61ef2fba37b3",
+       "leftValue": "={{ $json.ignorar }}",
+       "rightValue": "",
+       "operator": {
+        "type": "boolean",
+        "operation": "false",
+        "singleValue": true
+       }
+      }
+     ],
+     "combinator": "and"
+    },
+    "options": {}
+   },
+   "id": "d0b8b82d-48f2-4dd2-aa1b-8dc3935082c5",
+   "name": "¿Notificación válida?",
+   "type": "n8n-nodes-base.if",
+   "typeVersion": 2,
+   "position": [
+    3648,
+    784
+   ]
+  },
+  {
+   "parameters": {
+    "rules": {
+     "values": [
+      {
+       "conditions": {
+        "options": {
+         "caseSensitive": true,
+         "leftValue": "",
+         "typeValidation": "strict",
+         "version": 1
+        },
+        "conditions": [
+         {
+          "id": "a3793bb2-cd30-4e8e-95a2-3ed6147a791e",
+          "leftValue": "={{ $json.proveedor }}",
+          "rightValue": "mercadopago",
+          "operator": {
+           "type": "string",
+           "operation": "equals"
+          }
+         }
+        ],
+        "combinator": "and"
+       },
+       "renameOutput": true,
+       "outputKey": "Mercado Pago"
+      },
+      {
+       "conditions": {
+        "options": {
+         "caseSensitive": true,
+         "leftValue": "",
+         "typeValidation": "strict",
+         "version": 1
+        },
+        "conditions": [
+         {
+          "id": "f88158e5-ef18-49b8-b1b4-d1ece29ea17c",
+          "leftValue": "={{ $json.proveedor }}",
+          "rightValue": "dlocal",
+          "operator": {
+           "type": "string",
+           "operation": "equals"
+          }
+         }
+        ],
+        "combinator": "and"
+       },
+       "renameOutput": true,
+       "outputKey": "dLocal Go"
+      }
+     ]
+    },
+    "options": {}
+   },
+   "id": "21d46957-6f85-4cac-8fac-af2067dd82f9",
+   "name": "Proveedor",
+   "type": "n8n-nodes-base.switch",
+   "typeVersion": 3,
+   "position": [
+    3856,
+    784
+   ]
+  },
+  {
+   "parameters": {
+    "url": "=https://api.mercadopago.com/v1/payments/{{ $json.id }}",
+    "authentication": "genericCredentialType",
+    "genericAuthType": "httpHeaderAuth",
+    "options": {}
+   },
+   "id": "7dbe8e76-389a-4788-819b-0fbbc47ed3a0",
+   "name": "Consultar Mercado Pago",
+   "type": "n8n-nodes-base.httpRequest",
+   "typeVersion": 4.2,
+   "position": [
+    4080,
+    704
+   ],
+   "retryOnFail": true,
+   "maxTries": 3,
+   "credentials": {
+    "httpHeaderAuth": {
+     "id": "JOHd10rbWQtoKofh",
+     "name": "Mercado Pago"
+    }
+   }
+  },
+  {
+   "parameters": {
+    "url": "={{ $('CONFIG + identificar').first().json.config.dlocal_api }}/v1/payments/{{ $json.id }}",
+    "authentication": "genericCredentialType",
+    "genericAuthType": "httpHeaderAuth",
+    "options": {}
+   },
+   "id": "25dfa930-7c46-4adf-a29a-9e22c17833f3",
+   "name": "Consultar dLocal Go",
+   "type": "n8n-nodes-base.httpRequest",
+   "typeVersion": 4.2,
+   "position": [
+    4080,
+    864
+   ],
+   "retryOnFail": true,
+   "maxTries": 3,
+   "credentials": {
+    "httpHeaderAuth": {
+     "id": "ujHvv1fng8LC66go",
+     "name": "dLocal Go"
+    }
+   }
+  },
+  {
+   "parameters": {
+    "jsCode": "// Lleva la respuesta de Mercado Pago o dLocal Go a un formato común.\nconst base = $('CONFIG + identificar').first().json;\nconst p = $json || {};\nlet estado = 'pendiente', referencia = '', monto = 0, moneda = '';\n\nif (base.proveedor === 'mercadopago') {\n  const s = String(p.status || '');\n  estado = s === 'approved' ? 'aprobado' : ['rejected', 'cancelled', 'refunded', 'charged_back'].includes(s) ? 'rechazado' : 'pendiente';\n  referencia = String(p.external_reference || '');\n  monto = Number(p.transaction_amount || 0);\n  moneda = String(p.currency_id || '');\n} else {\n  const s = String(p.status || '').toUpperCase();\n  estado = ['PAID', 'COMPLETED', 'APPROVED'].includes(s) ? 'aprobado' : ['REJECTED', 'CANCELLED', 'EXPIRED'].includes(s) ? 'rechazado' : 'pendiente';\n  referencia = String(p.order_id || '');\n  monto = Number(p.amount || 0);\n  moneda = String(p.currency || '');\n}\n\nconst ok = !!referencia && /^DMG-/.test(referencia);\nreturn [{ json: {\n  ...base, estado, referencia, monto, moneda, idExterno: base.id, valido: ok,\n  formulaPago: `{Referencia}='${referencia.replace(/'/g, \"\\\\'\")}'`,\n} }];\n"
+   },
+   "id": "c442ae78-dbc0-4016-9d9f-6e3a704eb057",
+   "name": "Normalizar pago",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    4304,
+    784
+   ]
+  },
+  {
+   "parameters": {
+    "conditions": {
+     "options": {
+      "caseSensitive": true,
+      "leftValue": "",
+      "typeValidation": "loose",
+      "version": 1
+     },
+     "conditions": [
+      {
+       "id": "24a4ab71-810b-4bb2-98b9-23d161f2394d",
+       "leftValue": "={{ $json.valido }}",
+       "rightValue": "",
+       "operator": {
+        "type": "boolean",
+        "operation": "true",
+        "singleValue": true
+       }
+      }
+     ],
+     "combinator": "and"
+    },
+    "options": {}
+   },
+   "id": "db8405c7-0406-4271-801b-845cef2685cb",
+   "name": "¿Referencia nuestra?",
+   "type": "n8n-nodes-base.if",
+   "typeVersion": 2,
+   "position": [
+    4528,
+    784
+   ]
+  },
+  {
+   "parameters": {
+    "url": "=https://api.airtable.com/v0/{{ $('CONFIG + identificar').first().json.config.airtable_base }}/Pagos",
+    "authentication": "genericCredentialType",
+    "genericAuthType": "httpHeaderAuth",
+    "sendQuery": true,
+    "queryParameters": {
+     "parameters": [
+      {
+       "name": "filterByFormula",
+       "value": "={{ $json.formulaPago }}"
+      },
+      {
+       "name": "maxRecords",
+       "value": "1"
+      }
+     ]
+    },
+    "options": {}
+   },
+   "id": "433988e2-1f9f-4e0b-ac8a-efef3174f1dd",
+   "name": "Buscar pago",
+   "type": "n8n-nodes-base.httpRequest",
+   "typeVersion": 4.2,
+   "position": [
+    4736,
+    784
+   ],
+   "credentials": {
+    "httpHeaderAuth": {
+     "id": "sAUN3rEPwQulSdL1",
+     "name": "Airtable Token"
+    }
+   }
+  },
+  {
+   "parameters": {
+    "url": "=https://api.airtable.com/v0/{{ $('CONFIG + identificar').first().json.config.airtable_base }}/Suscripciones",
+    "authentication": "genericCredentialType",
+    "genericAuthType": "httpHeaderAuth",
+    "sendQuery": true,
+    "queryParameters": {
+     "parameters": [
+      {
+       "name": "filterByFormula",
+       "value": "={ContactoId}='{{ (($json.records || [])[0] || { fields: {} }).fields.ContactoId || 'sin-contacto' }}'"
+      },
+      {
+       "name": "maxRecords",
+       "value": "1"
+      }
+     ]
+    },
+    "options": {}
+   },
+   "id": "72601ea3-35fc-466f-a046-425c55f6e117",
+   "name": "Buscar suscripción",
+   "type": "n8n-nodes-base.httpRequest",
+   "typeVersion": 4.2,
+   "position": [
+    4960,
+    784
+   ],
+   "credentials": {
+    "httpHeaderAuth": {
+     "id": "sAUN3rEPwQulSdL1",
+     "name": "Airtable Token"
+    }
+   },
+   "onError": "continueRegularOutput"
+  },
+  {
+   "parameters": {
+    "jsCode": "// Aplica el resultado de un pago: actualiza Pagos y Suscripciones, da de alta en el CRM y arma avisos.\n// Idempotente: si el pago ya estaba en ese estado no hace nada.\nconst N = $('Normalizar pago').first().json;\nconst C = N.config;\nconst recPago = (($('Buscar pago').first().json.records) || [])[0];\nlet recSub = null;\ntry { recSub = (($('Buscar suscripción').first().json.records) || [])[0] || null; } catch (e) { recSub = null; }\nconst http = (opts) => this.helpers.httpRequest({ json: true, timeout: 15000, ...opts });\n\n// ---------- Olivia (operaciones) ----------\nconst oliviaActiva = !!(C.olivia && C.olivia.activa);\nconst olivia = async (accion, cuerpo) => {\n  if (!oliviaActiva) return null;\n  try {\n    const r = await this.helpers.httpRequest({ method: 'POST', url: C.olivia.url, headers: { 'x-ops-secret': C.olivia.secreto }, body: Object.assign({ accion, origen: 'evento' }, cuerpo), json: true, timeout: 30000 });\n    return typeof r === 'string' ? JSON.parse(r) : r;\n  } catch (e) { return { ok: false, error: 'Olivia no respondió: ' + String(e.message || e).slice(0, 120) }; }\n};\n\nif (!recPago) {\n  return [{ json: { accion: 'solo_aviso', avisoTipo: 'pagos',\n    avisoTexto: `⚠️ Llegó un pago (${N.proveedor} ${N.idExterno}, ${N.estado}) con referencia \"${N.referencia}\" que no está en Airtable. Revisalo.` } }];\n}\nconst pago = recPago.fields || {};\nconst ESTADO = { aprobado: 'Aprobado', rechazado: 'Rechazado', pendiente: 'Pendiente' }[N.estado];\nif (pago.Estado === ESTADO) return [];                       // ya procesado\n\nlet det = {};\ntry { det = JSON.parse(pago.Detalle || '{}'); } catch (e) { det = {}; }\nconst hoy = new Date();\nconst iso = (d) => d.toISOString().slice(0, 10);\nconst sumarMeses = (fecha, n) => { const d = new Date(fecha + 'T12:00:00Z'); d.setUTCMonth(d.getUTCMonth() + n); return iso(d); };\n\nconst out = {\n  accion: 'actualizar',\n  pagoId: recPago.id,\n  pagoUpdate: { fields: { Estado: ESTADO, IdExterno: N.idExterno, FechaPago: N.estado === 'aprobado' ? iso(hoy) : null }, typecast: true },\n  subId: recSub ? recSub.id : null,\n  subUpdate: null,\n  leadBody: null,\n  avisoTipo: 'pagos',\n  avisoTexto: '',\n  clienteTo: pago.Telefono ? `whatsapp:${pago.Telefono}` : '',\n  clienteTexto: '',\n  config: C,\n};\nconst idioma = ['es', 'pt', 'en'].includes(det.idioma) ? det.idioma : (recSub && ['es', 'pt', 'en'].includes(recSub.fields.Idioma) ? recSub.fields.Idioma : 'es');\nconst TXT = {\n  es: {\n    rechazado: 'El pago no se pudo completar. Si quieres, te generamos otro link o lo pagas con otro medio: responde este mensaje.',\n    impl_olivia: '¡Gracias! Recibimos el pago de la implementación. En un momento te escribe Olivia, de nuestro equipo de operaciones, con un formulario seguro para configurar todo. Cualquier duda, me preguntas por aquí.',\n    impl: '¡Gracias! Recibimos el pago de la implementación. En las próximas horas te escribe el equipo de DM Global para la puesta en marcha y te pedimos los accesos necesarios. Puedes preguntarme por aquí lo que necesites.',\n    upgrade: (plan) => `¡Listo! Recibimos el pago y tu plan pasó a ${plan}. El equipo instala los flujos nuevos y te avisa cuando estén funcionando.`,\n    mensual: '¡Gracias! Recibimos el pago de la mensualidad.',\n  },\n  pt: {\n    rechazado: 'O pagamento não foi concluído. Se quiser, geramos outro link ou você paga por outro meio: é só responder esta mensagem.',\n    impl_olivia: 'Obrigado! Recebemos o pagamento da implementação. Em instantes a Olivia, da nossa equipe de operações, vai te mandar um formulário seguro para configurar tudo. Qualquer dúvida, é só me perguntar por aqui.',\n    impl: 'Obrigado! Recebemos o pagamento da implementação. Nas próximas horas a equipe da DM Global vai entrar em contato para a configuração e pedir os acessos necessários. Pode me perguntar por aqui o que precisar.',\n    upgrade: (plan) => `Pronto! Recebemos o pagamento e seu plano passou para ${plan}. A equipe vai instalar os novos fluxos e avisar quando estiverem funcionando.`,\n    mensual: 'Obrigado! Recebemos o pagamento da mensalidade.',\n  },\n  en: {\n    rechazado: \"The payment couldn't be completed. If you like, we can send you a new link or you can pay another way: just reply to this message.\",\n    impl_olivia: \"Thank you! We received your setup payment. In a moment Olivia, from our operations team, will send you a secure form to set everything up. Feel free to ask me anything here.\",\n    impl: \"Thank you! We received your setup payment. Within the next few hours the DM Global team will contact you to get started and request the access we need. Feel free to ask me anything here.\",\n    upgrade: (plan) => `Done! We received your payment and your plan is now ${plan}. The team will install the new workflows and let you know when they're live.`,\n    mensual: 'Thank you! We received your monthly payment.',\n  },\n}[idioma];\nconst quien = pago.Nombre || (recSub && recSub.fields.Empresa) || pago.Telefono || pago.Email;\nconst montoTxt = `${pago.Monto} ${pago.Moneda}`;\nconst montoDistinto = N.monto && Number(N.monto) + 0.01 < Number(pago.Monto);\n\nif (N.estado !== 'aprobado') {\n  out.avisoTexto = N.estado === 'rechazado' ? `❌ Pago rechazado · ${quien} · ${pago.Concepto} ${montoTxt} · Ref ${pago.Referencia}` : '';\n  out.clienteTexto = N.estado === 'rechazado' ? TXT.rechazado : '';\n  return [{ json: out }];\n}\n\nif (montoDistinto) {\n  out.pagoUpdate.fields.Estado = 'Pendiente';\n  out.avisoTexto = `⚠️ Pago con monto menor al esperado · ${quien} · recibido ${N.monto} ${N.moneda}, esperado ${montoTxt} · Ref ${pago.Referencia}. No se activó nada.`;\n  return [{ json: out }];\n}\n\nconst s = recSub ? recSub.fields : {};\nconst flujos = Array.isArray(det.flujos) ? det.flujos : String(s.Flujos || '').split(',').filter(Boolean);\nlet clienteId = s.ClienteId || pago.ClienteId || '';\nconst notas = [];\n\nif (pago.Concepto === 'Implementación') {\n  // Con Olivia activa, el alta, el CRM y el setup los hace operaciones\n  let oliviaAlta = null;\n  if (oliviaActiva) {\n    oliviaAlta = await olivia('evento', { tipo: 'pago_aprobado', datos: {\n      cliente: clienteId, nombre: pago.Nombre || s.Nombre || '', empresa: det.empresa || s.Empresa || '', whatsapp: pago.Telefono || s.Telefono || '',\n      email: pago.Email || s.Email || '', pais: det.pais || s.Pais || '', idioma, rubro: (det.rubros || [])[0] || '', plan: pago.Plan, moneda: pago.Moneda, flujos } });\n    if (oliviaAlta && oliviaAlta.ok !== false && oliviaAlta.cliente) clienteId = oliviaAlta.cliente;\n    else notas.push((oliviaAlta && (oliviaAlta.error || oliviaAlta.mensaje)) || 'Olivia no confirmó el alta');\n  }\n  // Alta en el CRM y flujos asignados\n  if (!oliviaActiva && !clienteId) {\n    try {\n      const r = await http({ method: 'POST', url: `${C.crm_url}/api/clients`, body: {\n        name: det.empresa || s.Empresa || pago.Nombre || pago.Email, email: pago.Email || s.Email || '',\n        phone: pago.Telefono || s.Telefono || '', country: det.pais || s.Pais || '',\n        timezone: C.zona_horaria, currency: pago.Moneda, categories: det.rubros || [] } });\n      clienteId = r.id || '';\n    } catch (e) { notas.push('No se pudo crear el cliente en el CRM: ' + String(e.message || e).slice(0, 120)); }\n  }\n  if (!oliviaActiva && clienteId) {\n    for (const f of flujos) {\n      try { await http({ method: 'POST', url: `${C.crm_url}/api/clients/${encodeURIComponent(clienteId)}/flows`, body: { flowName: f.toLowerCase() } }); }\n      catch (e) { if (!/duplic|already|exist/i.test(String(e.message))) notas.push(`CRM ${f}: ${String(e.message || e).slice(0, 80)}`); }\n    }\n  }\n  const alta = iso(hoy);\n  out.subUpdate = { fields: {\n    ClienteId: clienteId, Estado: 'Activa', FechaAlta: alta, Plan: pago.Plan,\n    ProximoCobro: sumarMeses(alta, 1 + (Number(det.meses_gratis) || 0)),\n    Flujos: flujos.join(','), FlujosPausados: flujos.join(','),   // pausados hasta que el equipo los instale\n    MontoMensual: det.mensual || s.MontoMensual || null,\n    Notas: `${s.Notas ? s.Notas + '\\n' : ''}${alta}: implementación pagada (${montoTxt}). Pendiente de instalación.`,\n  }, typecast: true };\n  if (pago.ContactoId) out.leadBody = { performUpsert: { fieldsToMergeOn: ['ContactoId'] }, typecast: true,\n    records: [{ fields: { ContactoId: pago.ContactoId, Etapa: 'Ganado', ProximoSeguimiento: null } }] };\n  out.avisoTipo = 'altas';\n  out.avisoTexto = `🎉 Cliente nuevo · ${quien}\\nPlan ${pago.Plan} · ${montoTxt} (${pago.Proveedor})\\n${oliviaActiva ? `Olivia arrancó el setup (cliente ${clienteId || 'SIN CREAR'}) y le mandó el formulario.` : `CRM: ${clienteId || 'SIN CREAR'}\\n🛠 Provisionar su n8n e instalar: ${flujos.join(', ')}`}` +\n    (notas.length ? `\\n⚠️ ${notas.join(' | ')}` : '');\n  out.clienteTexto = oliviaActiva && oliviaAlta && oliviaAlta.ok !== false ? TXT.impl_olivia : TXT.impl;\n} else if (pago.Concepto === 'Upgrade') {\n  const nuevos = flujos.filter(f => !String(s.Flujos || '').split(',').includes(f));\n  let oliviaUp = null;\n  if (oliviaActiva) { oliviaUp = await olivia('evento', { tipo: 'pago_aprobado', datos: { cliente: clienteId, whatsapp: pago.Telefono || s.Telefono || '', email: pago.Email || s.Email || '', plan: pago.Plan, flujos: nuevos } });\n    if (oliviaUp && oliviaUp.ok === false) notas.push(oliviaUp.error || 'Olivia no confirmó el upgrade'); }\n  if (!oliviaActiva && clienteId) for (const f of nuevos) {\n    try { await http({ method: 'POST', url: `${C.crm_url}/api/clients/${encodeURIComponent(clienteId)}/flows`, body: { flowName: f.toLowerCase() } }); }\n    catch (e) { notas.push(`CRM ${f}: ${String(e.message || e).slice(0, 80)}`); }\n  }\n  const paus = [...new Set([...String(s.FlujosPausados || '').split(',').filter(Boolean), ...nuevos])];\n  out.subUpdate = { fields: { Plan: pago.Plan, Flujos: flujos.join(','), FlujosPausados: paus.join(','), MontoMensual: det.mensual || s.MontoMensual }, typecast: true };\n  out.avisoTipo = 'instalaciones';\n  out.avisoTexto = `⬆️ Upgrade pagado · ${quien} → plan ${pago.Plan} (${montoTxt})\\n${oliviaActiva ? 'Olivia instala y prueba' : '🛠 Instalar'}: ${nuevos.join(', ') || '—'}` + (notas.length ? `\\n⚠️ ${notas.join(' | ')}` : '');\n  out.clienteTexto = TXT.upgrade(pago.Plan);\n} else {\n  // Mensualidad\n  const desde = s.ProximoCobro || iso(hoy);\n  const estabaSuspendida = s.Estado === 'Suspendida';\n  const oliviaReact = oliviaActiva ? await olivia('evento', { tipo: 'pago_regularizado', datos: { cliente: clienteId, whatsapp: pago.Telefono || s.Telefono || '' } }) : null;\n  const reactivada = !!(oliviaReact && oliviaReact.ok && Array.isArray(oliviaReact.flujos));\n  out.subUpdate = { fields: { Estado: 'Activa', ProximoCobro: sumarMeses(desde, 1) }, typecast: true };\n  out.avisoTipo = estabaSuspendida || reactivada ? 'mora' : 'pagos';\n  out.avisoTexto = `✅ Mensualidad cobrada · ${quien} · ${montoTxt} (${pago.Periodo || ''})` + (reactivada ? '\\n▶️ Olivia reactivó sus flujos.' : estabaSuspendida ? '\\n▶️ La cuenta estaba suspendida: reactivar sus flujos.' : '');\n  out.clienteTexto = TXT.mensual;\n}\nreturn [{ json: out }];\n"
+   },
+   "id": "4d9f1065-da5c-4e6c-80cb-ceb586c752ff",
+   "name": "Procesar pago",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    5184,
+    784
+   ]
+  },
+  {
+   "parameters": {
+    "conditions": {
+     "options": {
+      "caseSensitive": true,
+      "leftValue": "",
+      "typeValidation": "loose",
+      "version": 1
+     },
+     "conditions": [
+      {
+       "id": "2c7b3ada-03c5-47e7-b22c-8fd8ca7f283f",
+       "leftValue": "={{ $json.accion }}",
+       "rightValue": "actualizar",
+       "operator": {
+        "type": "string",
+        "operation": "equals"
+       }
+      }
+     ],
+     "combinator": "and"
+    },
+    "options": {}
+   },
+   "id": "ab33f61a-0bde-4709-abad-46301f6276a0",
+   "name": "¿Actualizar registros?",
+   "type": "n8n-nodes-base.if",
+   "typeVersion": 2,
+   "position": [
+    5408,
+    624
+   ]
+  },
+  {
+   "parameters": {
+    "method": "PATCH",
+    "url": "=https://api.airtable.com/v0/{{ $('Procesar pago').first().json.config.airtable_base }}/Pagos/{{ $('Procesar pago').first().json.pagoId }}",
+    "authentication": "genericCredentialType",
+    "genericAuthType": "httpHeaderAuth",
+    "sendBody": true,
+    "specifyBody": "json",
+    "jsonBody": "={{ JSON.stringify($('Procesar pago').first().json.pagoUpdate) }}",
+    "options": {}
+   },
+   "id": "3d4ec904-709b-41df-aeb8-c334597a0f77",
+   "name": "Actualizar pago",
+   "type": "n8n-nodes-base.httpRequest",
+   "typeVersion": 4.2,
+   "position": [
+    5616,
+    608
+   ],
+   "credentials": {
+    "httpHeaderAuth": {
+     "id": "sAUN3rEPwQulSdL1",
+     "name": "Airtable Token"
+    }
+   },
+   "onError": "continueRegularOutput"
+  },
+  {
+   "parameters": {
+    "conditions": {
+     "options": {
+      "caseSensitive": true,
+      "leftValue": "",
+      "typeValidation": "loose",
+      "version": 1
+     },
+     "conditions": [
+      {
+       "id": "ee0133cb-64fe-40fd-8b3d-2fc83e069098",
+       "leftValue": "={{ !!($('Procesar pago').first().json.subId && $('Procesar pago').first().json.subUpdate) }}",
+       "rightValue": "",
+       "operator": {
+        "type": "boolean",
+        "operation": "true",
+        "singleValue": true
+       }
+      }
+     ],
+     "combinator": "and"
+    },
+    "options": {}
+   },
+   "id": "d7b72371-6ba5-40cc-b95c-01fdac23210a",
+   "name": "¿Cambia la suscripción?",
+   "type": "n8n-nodes-base.if",
+   "typeVersion": 2,
+   "position": [
+    5840,
+    608
+   ]
+  },
+  {
+   "parameters": {
+    "method": "PATCH",
+    "url": "=https://api.airtable.com/v0/{{ $('Procesar pago').first().json.config.airtable_base }}/Suscripciones/{{ $('Procesar pago').first().json.subId }}",
+    "authentication": "genericCredentialType",
+    "genericAuthType": "httpHeaderAuth",
+    "sendBody": true,
+    "specifyBody": "json",
+    "jsonBody": "={{ JSON.stringify($('Procesar pago').first().json.subUpdate) }}",
+    "options": {}
+   },
+   "id": "f284c8d0-80ff-4256-a74e-68c28c526028",
+   "name": "Actualizar suscripción",
+   "type": "n8n-nodes-base.httpRequest",
+   "typeVersion": 4.2,
+   "position": [
+    6064,
+    592
+   ],
+   "credentials": {
+    "httpHeaderAuth": {
+     "id": "sAUN3rEPwQulSdL1",
+     "name": "Airtable Token"
+    }
+   },
+   "onError": "continueRegularOutput"
+  },
+  {
+   "parameters": {
+    "conditions": {
+     "options": {
+      "caseSensitive": true,
+      "leftValue": "",
+      "typeValidation": "loose",
+      "version": 1
+     },
+     "conditions": [
+      {
+       "id": "2112bee9-db94-4b77-94c3-f5f03125f80d",
+       "leftValue": "={{ !!$('Procesar pago').first().json.leadBody }}",
+       "rightValue": "",
+       "operator": {
+        "type": "boolean",
+        "operation": "true",
+        "singleValue": true
+       }
+      }
+     ],
+     "combinator": "and"
+    },
+    "options": {}
+   },
+   "id": "a9ed9da6-b66d-4e45-853d-8648ab1cff1d",
+   "name": "¿Lead ganado?",
+   "type": "n8n-nodes-base.if",
+   "typeVersion": 2,
+   "position": [
+    6288,
+    592
+   ]
+  },
+  {
+   "parameters": {
+    "method": "PATCH",
+    "url": "=https://api.airtable.com/v0/{{ $('Procesar pago').first().json.config.airtable_base }}/Leads",
+    "authentication": "genericCredentialType",
+    "genericAuthType": "httpHeaderAuth",
+    "sendBody": true,
+    "specifyBody": "json",
+    "jsonBody": "={{ JSON.stringify($('Procesar pago').first().json.leadBody) }}",
+    "options": {}
+   },
+   "id": "a4a70661-902b-40e8-870b-0bc7ea668544",
+   "name": "Marcar lead ganado",
+   "type": "n8n-nodes-base.httpRequest",
+   "typeVersion": 4.2,
+   "position": [
+    6496,
+    576
+   ],
+   "credentials": {
+    "httpHeaderAuth": {
+     "id": "sAUN3rEPwQulSdL1",
+     "name": "Airtable Token"
+    }
+   },
+   "onError": "continueRegularOutput"
+  },
+  {
+   "parameters": {
+    "jsCode": "// Reparte un aviso entre las personas del equipo que reciben ese tipo de aviso.\n// Espera en el item: avisoTexto, avisoTipo. Usa la lista \"equipo\" del CONFIG.\nconst C = $('CONFIG + identificar').first().json.config;\nconst out = [];\nfor (const it of $input.all()) {\n  const { avisoTexto, avisoTipo } = it.json;\n  if (!avisoTexto) continue;\n  for (const p of (C.equipo || [])) {\n    if (!p.whatsapp || !(p.recibe || []).includes(avisoTipo)) continue;\n    out.push({ json: { to: p.whatsapp, body: String(avisoTexto).slice(0, 1550), config: C } });\n  }\n}\nreturn out;\n"
+   },
+   "id": "badb6ea1-b4cc-404c-9f48-d77f37f533ed",
+   "name": "Avisos al equipo",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    5408,
+    832
+   ]
+  },
+  {
+   "parameters": {
+    "method": "POST",
+    "url": "=https://api.twilio.com/2010-04-01/Accounts/{{ $json.config.twilio_account_sid }}/Messages.json",
+    "authentication": "genericCredentialType",
+    "genericAuthType": "httpBasicAuth",
+    "sendBody": true,
+    "contentType": "form-urlencoded",
+    "bodyParameters": {
+     "parameters": [
+      {
+       "name": "From",
+       "value": "={{ $json.config.twilio_numero }}"
+      },
+      {
+       "name": "To",
+       "value": "={{ $json.to }}"
+      },
+      {
+       "name": "Body",
+       "value": "={{ $json.body }}"
+      }
+     ]
+    },
+    "options": {
+     "batching": {
+      "batch": {
+       "batchSize": 1
+      }
+     }
+    }
+   },
+   "id": "7755de59-8431-4a79-893e-4f25d519020b",
+   "name": "Enviar aviso",
+   "type": "n8n-nodes-base.httpRequest",
+   "typeVersion": 4.2,
+   "position": [
+    5616,
+    832
+   ],
+   "credentials": {
+    "httpBasicAuth": {
+     "id": "GoayUTA5LOGDHohq",
+     "name": "Twilio"
+    }
+   },
+   "onError": "continueRegularOutput"
+  },
+  {
+   "parameters": {
+    "conditions": {
+     "options": {
+      "caseSensitive": true,
+      "leftValue": "",
+      "typeValidation": "loose",
+      "version": 1
+     },
+     "conditions": [
+      {
+       "id": "a8079a9d-0197-4384-913d-bfe5cb3130ef",
+       "leftValue": "={{ !!($('Procesar pago').first().json.clienteTexto && $('Procesar pago').first().json.clienteTo) }}",
+       "rightValue": "",
+       "operator": {
+        "type": "boolean",
+        "operation": "true",
+        "singleValue": true
+       }
+      }
+     ],
+     "combinator": "and"
+    },
+    "options": {}
+   },
+   "id": "4fc324c1-d529-4b00-b6f3-e98442e5417f",
+   "name": "¿Mensaje al cliente?",
+   "type": "n8n-nodes-base.if",
+   "typeVersion": 2,
+   "position": [
+    5408,
+    1008
+   ]
+  },
+  {
+   "parameters": {
+    "method": "POST",
+    "url": "=https://api.twilio.com/2010-04-01/Accounts/{{ $('Procesar pago').first().json.config.twilio_account_sid }}/Messages.json",
+    "authentication": "genericCredentialType",
+    "genericAuthType": "httpBasicAuth",
+    "sendBody": true,
+    "contentType": "form-urlencoded",
+    "bodyParameters": {
+     "parameters": [
+      {
+       "name": "From",
+       "value": "={{ $('Procesar pago').first().json.config.twilio_numero }}"
+      },
+      {
+       "name": "To",
+       "value": "={{ $('Procesar pago').first().json.clienteTo }}"
+      },
+      {
+       "name": "Body",
+       "value": "={{ $('Procesar pago').first().json.clienteTexto }}"
+      }
+     ]
+    },
+    "options": {}
+   },
+   "id": "8e7b36d8-4467-4e1b-ab8b-f75012e341f8",
+   "name": "Enviar al cliente",
+   "type": "n8n-nodes-base.httpRequest",
+   "typeVersion": 4.2,
+   "position": [
+    5616,
+    1008
+   ],
+   "credentials": {
+    "httpBasicAuth": {
+     "id": "GoayUTA5LOGDHohq",
+     "name": "Twilio"
+    }
+   },
+   "onError": "continueRegularOutput"
+  }
+ ],
+ "connections": {
+  "Notificación de pago": {
+   "main": [
+    []
+   ]
+  },
+  "¿Notificación válida?": {
+   "main": [
+    [
+     {
+      "node": "Proveedor",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Proveedor": {
+   "main": [
+    [
+     {
+      "node": "Consultar Mercado Pago",
+      "type": "main",
+      "index": 0
+     }
+    ],
+    [
+     {
+      "node": "Consultar dLocal Go",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Consultar Mercado Pago": {
+   "main": [
+    [
+     {
+      "node": "Normalizar pago",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Consultar dLocal Go": {
+   "main": [
+    [
+     {
+      "node": "Normalizar pago",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Normalizar pago": {
+   "main": [
+    [
+     {
+      "node": "¿Referencia nuestra?",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "¿Referencia nuestra?": {
+   "main": [
+    [
+     {
+      "node": "Buscar pago",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Buscar pago": {
+   "main": [
+    [
+     {
+      "node": "Buscar suscripción",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Buscar suscripción": {
+   "main": [
+    [
+     {
+      "node": "Procesar pago",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Procesar pago": {
+   "main": [
+    [
+     {
+      "node": "¿Actualizar registros?",
+      "type": "main",
+      "index": 0
+     },
+     {
+      "node": "Avisos al equipo",
+      "type": "main",
+      "index": 0
+     },
+     {
+      "node": "¿Mensaje al cliente?",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "¿Actualizar registros?": {
+   "main": [
+    [
+     {
+      "node": "Actualizar pago",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Actualizar pago": {
+   "main": [
+    [
+     {
+      "node": "¿Cambia la suscripción?",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "¿Cambia la suscripción?": {
+   "main": [
+    [
+     {
+      "node": "Actualizar suscripción",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Actualizar suscripción": {
+   "main": [
+    [
+     {
+      "node": "¿Lead ganado?",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "¿Lead ganado?": {
+   "main": [
+    [
+     {
+      "node": "Marcar lead ganado",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Avisos al equipo": {
+   "main": [
+    [
+     {
+      "node": "Enviar aviso",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "¿Mensaje al cliente?": {
+   "main": [
+    [
+     {
+      "node": "Enviar al cliente",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  }
+ },
+ "pinData": {},
+ "meta": {
+  "instanceId": "21e60b644d95545e69f6794e6784f953537fe234d142fbe5aa241651ad60815b"
+ }
+}
