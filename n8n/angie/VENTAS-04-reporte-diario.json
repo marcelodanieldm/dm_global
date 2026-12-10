@@ -39,7 +39,7 @@
     },
     {
       "parameters": {
-        "jsCode": "// =====================================================================\n//  CONFIG — EDITÁ SOLO ESTE BLOQUE POR CLIENTE\n// =====================================================================\nreturn [{\n  json: {\n    config: {\n      empresa: 'DM Global',\n      zona_horaria: 'America/Argentina/Buenos_Aires',\n      aviso_whatsapp: 'whatsapp:+5491100000000',   // <-- tu WhatsApp\n      aviso_email: 'hola@dmglobal.tech',\n      remitente_email: 'hola@dmglobal.tech',\n      twilio_account_sid: 'ACXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX', // <-- REEMPLAZAR\n      twilio_numero: 'whatsapp:+14155238886',\n      airtable_base: 'appXXXXXXXXXXXXXX',   // <-- REEMPLAZAR\n      airtable_tabla: 'Leads',\n      top_calientes: 5,\n    },\n  },\n}];\n"
+        "jsCode": "// =====================================================================\n//  CONFIG — EDITÁ SOLO ESTE BLOQUE POR CLIENTE\n// =====================================================================\nreturn [{\n  json: {\n    config: {\n      empresa: 'DM Global',\n      zona_horaria: 'America/Argentina/Buenos_Aires',\n      aviso_whatsapp: 'whatsapp:+5491140382519',   // <-- tu WhatsApp\n      aviso_email: 'hola@dmglobal.tech',\n      remitente_email: 'hola@dmglobal.tech',\n      twilio_account_sid: 'ACXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX', // <-- REEMPLAZAR\n      twilio_numero: 'whatsapp:+14155238886',\n      airtable_base: 'appMXBgpLV7mM8RuM',   // <-- REEMPLAZAR\n      airtable_tabla: 'Leads',\n      top_calientes: 5,\n    },\n  },\n}];\n"
       },
       "id": "cec7ada7-a945-4b4f-b908-2993154dc4f5",
       "name": "CONFIG",
@@ -94,7 +94,7 @@
       ],
       "credentials": {
         "httpHeaderAuth": {
-          "id": "",
+          "id": "sAUN3rEPwQulSdL1",
           "name": "Airtable Token"
         }
       }
