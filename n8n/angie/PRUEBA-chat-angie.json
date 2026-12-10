@@ -1,0 +1,118 @@
+{
+  "name": "PRUEBA · Chat con Angie (página de prueba)",
+  "nodes": [
+    {
+      "id": "c020bca4-cfb0-4add-803e-5fcbea94d44e",
+      "name": "Chat de prueba",
+      "type": "@n8n/n8n-nodes-langchain.chatTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "c240eaed-bf14-4fc2-96ec-d1743a8eee25",
+      "parameters": {
+        "public": true,
+        "mode": "hostedChat",
+        "initialMessages": "¡Hola! Soy Angie, la asistente virtual de DM Global. ¿De qué rubro es tu negocio y qué te gustaría automatizar?",
+        "options": {
+          "title": "Angie · DM Global",
+          "subtitle": "Chat de prueba",
+          "inputPlaceholder": "Escribí tu consulta…",
+          "loadPreviousSession": "notSupported"
+        }
+      }
+    },
+    {
+      "id": "28a30172-7fdb-4481-8306-bae371620595",
+      "name": "Enviar a Angie",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        240,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://n8n.dmglobal.tech/webhook/ventas-agente",
+        "sendBody": true,
+        "contentType": "form-urlencoded",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "canal",
+              "value": "web"
+            },
+            {
+              "name": "sessionId",
+              "value": "={{ 'prueba-' + $json.sessionId }}"
+            },
+            {
+              "name": "mensaje",
+              "value": "={{ $json.chatInput }}"
+            },
+            {
+              "name": "idioma",
+              "value": "es"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 90000
+        }
+      }
+    },
+    {
+      "id": "b3f098d6-dd59-4543-8d6a-253faffe8687",
+      "name": "Respuesta",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        480,
+        0
+      ],
+      "parameters": {
+        "mode": "manual",
+        "assignments": {
+          "assignments": [
+            {
+              "id": "3b9d6d2b-2bfd-45e9-a1c4-c0fa1cf07493",
+              "name": "output",
+              "value": "={{ $json.reply || 'Sin respuesta: ' + JSON.stringify($json) }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      }
+    }
+  ],
+  "connections": {
+    "Chat de prueba": {
+      "main": [
+        [
+          {
+            "node": "Enviar a Angie",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Enviar a Angie": {
+      "main": [
+        [
+          {
+            "node": "Respuesta",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {}
+}
