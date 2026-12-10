@@ -8,7 +8,7 @@
 (function () {
   var WEBHOOK_URL = 'https://n8n.dmglobal.tech/webhook/ventas-agente'; // <-- REEMPLAZAR
   // Idioma del navegador: español (Latam), portugués de Brasil o inglés
-  var nav = (navigator.language || 'es').toLowerCase();
+  var nav = (document.documentElement.lang || navigator.language || 'es').toLowerCase();
   var IDIOMA = nav.indexOf('pt') === 0 ? 'pt' : nav.indexOf('en') === 0 ? 'en' : 'es';
   var T = {
     es: { hola: '¡Hola! Soy Angie, la asistente virtual de DM Global. ¿De qué rubro es tu negocio y qué te gustaría automatizar?',
@@ -69,4 +69,27 @@
       .catch(function () { escribiendo.innerHTML = linkify(T.err); })
       .finally(function () { boton.disabled = false; $('dmv-input').focus(); });
   };
+})();
+
+/* Integración con dmglobal.tech: los botones de chat del sitio abren a Angie y el asistente anterior queda oculto */
+(function () {
+  var viejo = document.getElementById('chat');
+  if (!viejo && !document.getElementById('chatToggle')) return;   // página sin el asistente anterior: se usa la burbuja de Angie
+  var st = document.createElement('style');
+  st.textContent = 'section#chat{display:none!important}#dmv-abrir{display:none!important}#dmv-chat{bottom:20px}#dmv-panel{bottom:64px}';
+  document.head.appendChild(st);
+  function abrirAngie() {
+    var p = document.getElementById('dmv-panel');
+    if (p && p.hidden) document.getElementById('dmv-abrir').click();
+  }
+  document.addEventListener('click', function (ev) {
+    var b = ev.target.closest && ev.target.closest('button, a');
+    if (!b || b.closest('#dmv-chat')) return;
+    var t = (b.textContent || '') + ' ' + (b.id || '');
+    if (b.id === 'chatToggle' || /chat|conversa/i.test(t)) {
+      if (/campus/i.test(t)) return;
+      ev.preventDefault(); ev.stopImmediatePropagation();
+      abrirAngie();
+    }
+  }, true);
 })();
