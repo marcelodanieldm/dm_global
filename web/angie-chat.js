@@ -11,13 +11,13 @@
   var nav = (document.documentElement.lang || navigator.language || 'es').toLowerCase();
   var IDIOMA = nav.indexOf('pt') === 0 ? 'pt' : nav.indexOf('en') === 0 ? 'en' : 'es';
   var T = {
-    es: { hola: '¡Hola! Soy Angie, la asistente virtual de DM Global. ¿De qué rubro es tu negocio y qué te gustaría automatizar?',
+    es: { hola: '¡Hola! Soy Angie, de DM Global. Te ayudo con selección de perfiles IT, cursos de soft skills, automatización de procesos con IA y desarrollos a medida. ¿Qué estás buscando?',
           sub: 'Asistente virtual · responde al instante', ph: 'Escribe tu consulta…', esc: 'Escribiendo…',
           err: 'No pude conectarme. Escríbenos a hola@dmglobal.tech', fb: 'Gracias, te respondemos a la brevedad.' },
-    pt: { hola: 'Olá! Sou a Angie, assistente virtual da DM Global. Qual é o ramo do seu negócio e o que você gostaria de automatizar?',
+    pt: { hola: 'Olá! Sou a Angie, da DM Global. Ajudo com seleção de perfis de TI, cursos de soft skills, automação de processos com IA e projetos sob medida. O que você está procurando?',
           sub: 'Assistente virtual · responde na hora', ph: 'Escreva sua mensagem…', esc: 'Digitando…',
           err: 'Não consegui conectar. Escreva para hola@dmglobal.tech', fb: 'Obrigado, respondemos em breve.' },
-    en: { hola: "Hi! I'm Angie, DM Global's virtual assistant. What kind of business do you run and what would you like to automate?",
+    en: { hola: "Hi! I'm Angie from DM Global. I can help with IT recruiting, soft-skills courses, AI process automation and custom projects. What are you looking for?",
           sub: 'Virtual assistant · replies instantly', ph: 'Type your message…', esc: 'Typing…',
           err: "I couldn't connect. Email us at hola@dmglobal.tech", fb: "Thanks, we'll get back to you shortly." }
   }[IDIOMA];
