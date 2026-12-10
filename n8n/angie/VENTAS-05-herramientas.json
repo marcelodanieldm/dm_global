@@ -8,7 +8,7 @@
         "height": 200,
         "color": 5
       },
-      "id": "45eddc32-0df4-4324-a319-cadc9860c209",
+      "id": "18a8ec8a-74b5-464f-a7fb-60941904942b",
       "name": "Nota 0",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
@@ -25,7 +25,7 @@
         "responseMode": "responseNode",
         "options": {}
       },
-      "id": "0133656a-e912-48c8-b04f-2b1a9f0a3277",
+      "id": "c31aa99f-f84d-49de-857a-96a5b0eb95b6",
       "name": "Pedido del agente",
       "type": "n8n-nodes-base.webhook",
       "typeVersion": 2,
@@ -33,7 +33,7 @@
         0,
         0
       ],
-      "webhookId": "0b66d343-cedd-4129-a9d3-557656a3b0d6",
+      "webhookId": "056fc4e0-23fa-46f5-973d-645d011d6326",
       "credentials": {
         "httpHeaderAuth": {
           "id": "eScOjKvjjj43KPIP",
@@ -43,9 +43,9 @@
     },
     {
       "parameters": {
-        "jsCode": "// =====================================================================\n//  CONFIG COMERCIAL DE DM GLOBAL — precios, cobros, equipo\n//  Es la única fuente de precios: el agente nunca inventa montos.\n// =====================================================================\nconst CONFIG = {\n  secreto: '',      // vacío: lo valida n8n con la credencial 'Angie Secreto' del webhook\n  n8n_publico: 'https://n8n.dmglobal.tech',     // URL pública de ESTE n8n (para webhooks de pago)\n  crm_url: 'http://179.236.84.75:3000',\n  // Arquitectura de n8n: 'central' = un n8n compartido; los flujos de cada cliente se asignan en el CRM\n  // (pausar o quitar = desasignar; nunca se apaga un workflow compartido). 'dedicado' = un n8n por cliente.\n  modo_n8n: 'central',\n  n8n_central: { url: 'https://n8n.dmglobal.tech', api_key: '' },   // API key de Settings → n8n API (solo lectura de estado)\n  airtable_base: 'appMXBgpLV7mM8RuM',           // <-- REEMPLAZAR\n  sitio: 'https://dmglobal.tech',\n\n  // Moneda por país: Argentina en ARS, Brasil en BRL, resto de Latam en USD\n  moneda_por_pais: { AR: 'ARS', BR: 'BRL' },\n  moneda_default: 'USD',\n  proveedor_por_moneda: { ARS: 'mercadopago', BRL: 'dlocal', USD: 'dlocal' },\n  dlocal_api: 'https://api-sbx.dlocalgo.com',    // sandbox; producción: https://api.dlocalgo.com\n\n  // Planes por cantidad de flujos activos (estudio de mercado dic-2026, ver ESTRATEGIA-PRECIOS).\n  // USD = resto de Latam. ARS ≈ USD × 1.650 redondeado hacia abajo. BRL ≈ USD × 5 (≈12% bajo el cambio, por poder de compra).\n  // La mensualidad incluye n8n dedicado, el agente con IA (uso justo), soporte y actualizaciones.\n  // Los mensajes de WhatsApp que cobra Meta se pagan aparte, en la cuenta de WhatsApp Business del cliente.\n  planes: [\n    { id: 'inicio',  nombre: 'Inicio',  max_flujos: 5,\n      incluye: 'Hasta 5 flujos, WhatsApp, hasta 1.000 conversaciones con IA por mes, soporte por WhatsApp',\n      implementacion: { USD: 290,  ARS: 479000,  BRL: 1490 },  mensual: { USD: 49,  ARS: 79900,  BRL: 249 } },\n    { id: 'negocio', nombre: 'Negocio', max_flujos: 10,\n      incluye: 'Hasta 10 flujos, WhatsApp + Instagram + web, hasta 3.000 conversaciones con IA por mes, reporte mensual',\n      implementacion: { USD: 590,  ARS: 969000,  BRL: 2990 },  mensual: { USD: 89,  ARS: 144900, BRL: 449 } },\n    { id: 'pro',     nombre: 'Pro',     max_flujos: 25,\n      incluye: 'Hasta 25 flujos, todos los canales, hasta 8.000 conversaciones con IA por mes, tableros y soporte prioritario',\n      implementacion: { USD: 1190, ARS: 1949000, BRL: 5990 },  mensual: { USD: 169, ARS: 274900, BRL: 849 } },\n    { id: 'total',   nombre: 'Total',   max_flujos: 50,\n      incluye: 'Hasta 50 flujos, todos los canales, hasta 20.000 conversaciones con IA por mes, revisión trimestral con el equipo',\n      implementacion: { USD: 1990, ARS: 3249000, BRL: 9990 },  mensual: { USD: 289, ARS: 469900, BRL: 1490 } },\n  ],\n  // DM Legal: producto aparte, por abogado o estudio (incluye los 4 flujos LEGAL)\n  planes_legal: [\n    { id: 'legal-individual', nombre: 'DM Legal Individual', incluye: '1 abogado, los 4 flujos del asistente legal, hasta 300 documentos leídos por mes',\n      implementacion: { USD: 190, ARS: 309000, BRL: 990 }, mensual: { USD: 39, ARS: 64900, BRL: 199 } },\n    { id: 'legal-estudio', nombre: 'DM Legal Estudio', incluye: 'Hasta 5 abogados, los 4 flujos del asistente legal, hasta 1.500 documentos leídos por mes',\n      implementacion: { USD: 390, ARS: 639000, BRL: 1990 }, mensual: { USD: 99, ARS: 162900, BRL: 499 } },\n  ],\n  nota_precios: 'Precios finales en la moneda indicada. Los mensajes de WhatsApp que cobra Meta se pagan aparte, en la cuenta de WhatsApp Business del cliente.',\n\n  promo_lanzamiento: { activa: true, cupos_restantes: 10, descuento_implementacion: 0.5, meses_gratis: 1 },\n  garantia_dias: 30,   // si no queda conforme en los primeros 30 días, se devuelve la implementación\n\n  sla_horas: { alta: 4, media: 24, baja: 72 },   // plazo de primera respuesta a reclamos\n  confirmacion_minutos: 30,                      // validez de un cambio pendiente de confirmar\n  palabras_confirmacion: ['CONFIRMO', 'CONFIRMAR', 'CONFIRM', 'CONFIRMADO'],\n\n  // Personas del equipo que reciben avisos por WhatsApp (formato whatsapp:+549...). Angie es la agente de IA, no va acá.\n  equipo: [\n    { nombre: 'Marcelo', whatsapp: 'whatsapp:+5491140382519', email: 'hola@dmglobal.tech', recibe: ['derivaciones', 'altas', 'pagos', 'cambios', 'instalaciones', 'caja', 'mora', 'reclamos', 'bajas', 'nps'] },\n  ],\n  twilio_account_sid: 'ACXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX', // <-- REEMPLAZAR\n  twilio_numero: 'whatsapp:+17372508034',\n};\n// =====================================================================\n\nconst b = $json.body || {};\nconst headers = $json.headers || {};\nconst autorizado = !CONFIG.secreto || (headers['x-dm-secret'] || b.secreto) === CONFIG.secreto;\nconst ctx = b.contexto || {};\nconst tel = String(ctx.telefono || '').replace(/[^\\d+]/g, '');\nconst email = String(ctx.email || '').trim().toLowerCase();\nconst esc = (s) => String(s).replace(/'/g, \"\\\\'\");\n\nlet formulaSuscripcion = \"FALSE()\";\nconst conds = [];\nif (tel) conds.push(`{Telefono}='${esc(tel)}'`);\nif (email.includes('@')) conds.push(`LOWER({Email})='${esc(email)}'`);\nif (ctx.contactoId) conds.push(`{ContactoId}='${esc(ctx.contactoId)}'`);\nif (conds.length) formulaSuscripcion = `OR(${conds.join(',')})`;\n\nconst condsContacto = [];\nif (tel) condsContacto.push(`{Telefono}='${esc(tel)}'`);\nif (ctx.contactoId) condsContacto.push(`{ContactoId}='${esc(ctx.contactoId)}'`);\nconst formulaContacto = condsContacto.length ? `OR(${condsContacto.join(',')})` : 'FALSE()';\n\nreturn [{\n  json: {\n    formulaContacto,\n    autorizado,\n    config: CONFIG,\n    herramienta: String(b.herramienta || ''),\n    parametros: b.parametros || {},\n    contexto: { ...ctx, telefono: tel, email },\n    formulaSuscripcion,\n  },\n}];\n"
+        "jsCode": "// =====================================================================\n//  CONFIG COMERCIAL DE DM GLOBAL — precios, cobros, equipo\n//  Es la única fuente de precios: el agente nunca inventa montos.\n// =====================================================================\nconst CONFIG = {\n  secreto: '',      // vacío: lo valida n8n con la credencial 'Angie Secreto' del webhook\n  n8n_publico: 'https://n8n.dmglobal.tech',     // URL pública de ESTE n8n (para webhooks de pago)\n  crm_url: 'http://179.236.84.75:3000',\n  // Arquitectura de n8n: 'central' = un n8n compartido; los flujos de cada cliente se asignan en el CRM\n  // (pausar o quitar = desasignar; nunca se apaga un workflow compartido). 'dedicado' = un n8n por cliente.\n  modo_n8n: 'central',\n  n8n_central: { url: 'https://n8n.dmglobal.tech', api_key: '' },   // API key de Settings → n8n API (solo lectura de estado)\n  airtable_base: 'appMXBgpLV7mM8RuM',           // <-- REEMPLAZAR\n  sitio: 'https://dmglobal.tech',\n\n  // Moneda por país: Argentina en ARS, Brasil en BRL, resto de Latam en USD\n  moneda_por_pais: { AR: 'ARS', BR: 'BRL' },\n  moneda_default: 'USD',\n  proveedor_por_moneda: { ARS: 'mercadopago', BRL: 'dlocal', USD: 'dlocal' },\n  dlocal_api: 'https://api-sbx.dlocalgo.com',    // sandbox; producción: https://api.dlocalgo.com\n\n  // Planes por cantidad de flujos activos (estudio de mercado dic-2026, ver ESTRATEGIA-PRECIOS).\n  // USD = resto de Latam. ARS ≈ USD × 1.650 redondeado hacia abajo. BRL ≈ USD × 5 (≈12% bajo el cambio, por poder de compra).\n  // La mensualidad incluye n8n dedicado, el agente con IA (uso justo), soporte y actualizaciones.\n  // Los mensajes de WhatsApp que cobra Meta se pagan aparte, en la cuenta de WhatsApp Business del cliente.\n  planes: [\n    { id: 'inicio',  nombre: 'Inicio',  max_flujos: 5,\n      incluye: 'Hasta 5 flujos, WhatsApp, hasta 1.000 conversaciones con IA por mes, soporte por WhatsApp',\n      implementacion: { USD: 290,  ARS: 479000,  BRL: 1490 },  mensual: { USD: 49,  ARS: 79900,  BRL: 249 } },\n    { id: 'negocio', nombre: 'Negocio', max_flujos: 10,\n      incluye: 'Hasta 10 flujos, WhatsApp + Instagram + web, hasta 3.000 conversaciones con IA por mes, reporte mensual',\n      implementacion: { USD: 590,  ARS: 969000,  BRL: 2990 },  mensual: { USD: 89,  ARS: 144900, BRL: 449 } },\n    { id: 'pro',     nombre: 'Pro',     max_flujos: 25,\n      incluye: 'Hasta 25 flujos, todos los canales, hasta 8.000 conversaciones con IA por mes, tableros y soporte prioritario',\n      implementacion: { USD: 1190, ARS: 1949000, BRL: 5990 },  mensual: { USD: 169, ARS: 274900, BRL: 849 } },\n    { id: 'total',   nombre: 'Total',   max_flujos: 50,\n      incluye: 'Hasta 50 flujos, todos los canales, hasta 20.000 conversaciones con IA por mes, revisión trimestral con el equipo',\n      implementacion: { USD: 1990, ARS: 3249000, BRL: 9990 },  mensual: { USD: 289, ARS: 469900, BRL: 1490 } },\n  ],\n  // DM Legal: producto aparte, por abogado o estudio (incluye los 4 flujos LEGAL)\n  planes_legal: [\n    { id: 'legal-individual', nombre: 'DM Legal Individual', incluye: '1 abogado, los 4 flujos del asistente legal, hasta 300 documentos leídos por mes',\n      implementacion: { USD: 190, ARS: 309000, BRL: 990 }, mensual: { USD: 39, ARS: 64900, BRL: 199 } },\n    { id: 'legal-estudio', nombre: 'DM Legal Estudio', incluye: 'Hasta 5 abogados, los 4 flujos del asistente legal, hasta 1.500 documentos leídos por mes',\n      implementacion: { USD: 390, ARS: 639000, BRL: 1990 }, mensual: { USD: 99, ARS: 162900, BRL: 499 } },\n  ],\n  nota_precios: 'Precios finales en la moneda indicada. Los mensajes de WhatsApp que cobra Meta se pagan aparte, en la cuenta de WhatsApp Business del cliente.',\n\n  promo_lanzamiento: { activa: true, cupos_restantes: 10, descuento_implementacion: 0.5, meses_gratis: 1 },\n  garantia_dias: 30,   // si no queda conforme en los primeros 30 días, se devuelve la implementación\n\n  sla_horas: { alta: 4, media: 24, baja: 72 },   // plazo de primera respuesta a reclamos\n  confirmacion_minutos: 30,                      // validez de un cambio pendiente de confirmar\n  palabras_confirmacion: ['CONFIRMO', 'CONFIRMAR', 'CONFIRM', 'CONFIRMADO'],\n\n  // Personas del equipo que reciben avisos por WhatsApp (formato whatsapp:+549...). Angie es la agente de IA, no va acá.\n  equipo: [\n    { nombre: 'Marcelo', whatsapp: 'whatsapp:+5491140382519', email: 'hola@dmglobal.tech', recibe: ['derivaciones', 'altas', 'pagos', 'cambios', 'instalaciones', 'caja', 'mora', 'reclamos', 'bajas', 'nps'] },\n  ],\n  twilio_account_sid: 'ACXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX', // <-- REEMPLAZAR\n  twilio_numero: 'whatsapp:+17372508034',\n};\n// =====================================================================\n\nconst b = $json.body || {};\nconst headers = $json.headers || {};\nconst autorizado = !CONFIG.secreto || (headers['x-dm-secret'] || b.secreto) === CONFIG.secreto;\nconst ctx = b.contexto || {};\nconst tel = String(ctx.telefono || '').replace(/[^\\d+]/g, '').slice(0, 20);\nconst emailCrudo = String(ctx.email || '').trim().toLowerCase();\n// Solo emails con formato válido: evita inyecciones en las fórmulas de Airtable\nconst email = /^[a-z0-9._%+-]{1,64}@[a-z0-9.-]{1,190}\\.[a-z]{2,24}$/.test(emailCrudo) ? emailCrudo : '';\nconst esc = (s) => String(s).replace(/\\\\/g, '').replace(/'/g, \"\\\\'\");\n// El teléfono solo identifica al contacto si llega del propio canal de WhatsApp (en la web lo escribe el usuario)\nconst telVerificado = ctx.canal === 'whatsapp' ? tel : '';\n\nlet formulaSuscripcion = \"FALSE()\";\nconst conds = [];\nif (tel) conds.push(`{Telefono}='${esc(tel)}'`);\nif (email.includes('@')) conds.push(`LOWER({Email})='${esc(email)}'`);\nif (ctx.contactoId) conds.push(`{ContactoId}='${esc(ctx.contactoId)}'`);\nif (conds.length) formulaSuscripcion = `OR(${conds.join(',')})`;\n\nconst condsContacto = [];\nif (telVerificado) condsContacto.push(`{Telefono}='${esc(telVerificado)}'`);\nif (ctx.contactoId) condsContacto.push(`{ContactoId}='${esc(ctx.contactoId)}'`);\nconst formulaContacto = condsContacto.length ? `OR(${condsContacto.join(',')})` : 'FALSE()';\n\nreturn [{\n  json: {\n    formulaContacto,\n    autorizado,\n    config: CONFIG,\n    herramienta: String(b.herramienta || ''),\n    parametros: b.parametros || {},\n    contexto: { ...ctx, telefono: tel, email },\n    formulaSuscripcion,\n  },\n}];\n"
       },
-      "id": "da25dd8f-6307-42cb-ac0d-3b688bc32bca",
+      "id": "306a181e-0d66-48f8-86b4-cccc9fd301bc",
       "name": "CONFIG + validar",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -64,7 +64,7 @@
           },
           "conditions": [
             {
-              "id": "4116ab8e-c187-445f-ba7a-25db4a545a32",
+              "id": "40deb7e2-c9d3-486c-8c42-d8cd01967a08",
               "leftValue": "={{ $json.autorizado }}",
               "rightValue": "",
               "operator": {
@@ -78,7 +78,7 @@
         },
         "options": {}
       },
-      "id": "adc8853b-19e0-4031-914c-408bc8518307",
+      "id": "134f3bbc-6bb1-4093-bcbe-786cf3f0bb81",
       "name": "¿Autorizado?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2,
@@ -95,7 +95,7 @@
           "responseCode": 401
         }
       },
-      "id": "f7d84090-d432-44ce-95ce-147ec2d4cf79",
+      "id": "918f4c7d-abc5-44e5-a1a4-b69ec990e3b7",
       "name": "Responder 401",
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.1,
@@ -124,7 +124,7 @@
         },
         "options": {}
       },
-      "id": "253199a2-3b15-47fe-a6f3-49703356877a",
+      "id": "3d9657e4-153e-4754-b35d-a99f3b13786b",
       "name": "Leer suscripción",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
@@ -168,7 +168,7 @@
         },
         "options": {}
       },
-      "id": "8f9b4f34-f8cf-454f-aab2-ad916f627b37",
+      "id": "d3669f6a-0ec8-483b-9efe-e41caf52aa37",
       "name": "Leer pagos del cliente",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
@@ -205,7 +205,7 @@
         },
         "options": {}
       },
-      "id": "c268692d-fb86-4a73-9bed-72771a037c96",
+      "id": "612985f8-aa46-4570-a91c-afb7697e0164",
       "name": "Leer reclamos del cliente",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
@@ -238,7 +238,7 @@
         },
         "options": {}
       },
-      "id": "e2f8883e-4642-4366-abfb-6418b01bf527",
+      "id": "dc58dca9-d5f5-495d-a998-7369fcd012d3",
       "name": "Leer catálogo",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
@@ -258,7 +258,7 @@
       "parameters": {
         "jsCode": "// Resuelve la herramienta pedida por el agente. Todo cálculo de precios y toda validación\n// se hacen acá, con reglas fijas: el modelo de IA solo redacta con estos datos.\nconst base = $('CONFIG + validar').first().json;\nconst C = base.config;\nconst P = base.parametros || {};\nconst ctx = base.contexto || {};\n\nconst catalogo = [];\nfor (const it of $input.all()) for (const r of (it.json.records || [])) catalogo.push(r.fields || {});\nconst porCodigo = Object.fromEntries(catalogo.map(f => [String(f.Codigo).toUpperCase(), f]));\n\nlet sub = null, subId = null;\ntry {\n  const r = ($('Leer suscripción').first().json.records || [])[0];\n  if (r) { sub = r.fields || {}; subId = r.id; }\n} catch (e) { sub = null; }\n\nconst leer = (nodo) => { try { return ($(nodo).first().json.records || []).map(r => ({ id: r.id, ...(r.fields || {}) })); } catch (e) { return []; } };\nconst pagosCli = leer('Leer pagos del cliente');\nconst reclamosCli = leer('Leer reclamos del cliente');\n\n// ---------- utilidades ----------\nconst PREFIJOS = [['+54', 'AR'], ['+55', 'BR'], ['+598', 'UY'], ['+595', 'PY'], ['+591', 'BO'], ['+593', 'EC'],\n  ['+56', 'CL'], ['+57', 'CO'], ['+51', 'PE'], ['+52', 'MX'], ['+58', 'VE'], ['+506', 'CR'], ['+507', 'PA'],\n  ['+502', 'GT'], ['+503', 'SV'], ['+504', 'HN'], ['+505', 'NI'], ['+1', 'US']];\nfunction paisDe() {\n  const p = String(P.pais || ctx.pais || (sub && sub.Pais) || '').toUpperCase().trim();\n  if (/^[A-Z]{2}$/.test(p)) return p;\n  const t = ctx.telefono || '';\n  const hit = PREFIJOS.slice().sort((a, b) => b[0].length - a[0].length).find(([pre]) => t.startsWith(pre));\n  return hit ? hit[1] : '';\n}\nconst pais = paisDe();\nconst moneda = (sub && sub.Moneda) || C.moneda_por_pais[pais] || C.moneda_default;\nconst proveedor = C.proveedor_por_moneda[moneda] || 'dlocal';\n\nfunction fmt(monto, mon = moneda) {\n  const n = Number(monto).toLocaleString('es-AR', { maximumFractionDigits: 0 });\n  return mon === 'ARS' ? `$ ${n} ARS` : mon === 'BRL' ? `R$ ${n}` : `USD ${n}`;\n}\nconst lista = (v) => (Array.isArray(v) ? v : String(v || '').split(/[,;\\s]+/))\n  .map(x => String(x).trim().toUpperCase()).filter(Boolean);\nconst unicos = (a) => [...new Set(a)];\nconst todosLosPlanes = [...C.planes, ...(C.planes_legal || [])];\nconst planPorId = (id) => todosLosPlanes.find(p => p.id === String(id || '').toLowerCase());\nconst esPlanLegal = (p) => !!p && String(p.id).startsWith('legal');\nconst planPara = (n) => C.planes.find(p => n <= p.max_flujos) || null;\nconst promoVigente = () => C.promo_lanzamiento.activa && C.promo_lanzamiento.cupos_restantes > 0;\nconst ficha = (cod) => {\n  const f = porCodigo[cod];\n  return f ? { codigo: cod, nombre: f.Nombre, rubro: f.Rubro, categoria: f.Categoria, descripcion: f.Descripcion, n8n: f.N8nNombre || cod } : null;\n};\nconst flujosSub = sub ? lista(sub.Flujos) : [];\nconst pausadosSub = sub ? lista(sub.FlujosPausados) : [];\nconst verificado = !!sub && ctx.canal === 'whatsapp' && sub.Telefono && String(sub.Telefono).replace(/[^\\d+]/g, '') === ctx.telefono;\n\nfunction precioPlan(plan, conPromo) {\n  let impl = plan.implementacion[moneda];\n  const mens = plan.mensual[moneda];\n  const promo = conPromo && promoVigente();\n  if (promo) impl = Math.round(impl * (1 - C.promo_lanzamiento.descuento_implementacion));\n  return {\n    plan: plan.id, nombre: plan.nombre, max_flujos: plan.max_flujos || null, incluye: plan.incluye || '',\n    implementacion: impl, implementacion_txt: fmt(impl),\n    implementacion_lista_txt: fmt(plan.implementacion[moneda]),\n    mensual: mens, mensual_txt: fmt(mens),\n    promo_aplicada: promo,\n    meses_gratis: promo ? C.promo_lanzamiento.meses_gratis : 0,\n  };\n}\nfunction validarCodigos(cods) {\n  const ok = [], invalidos = [];\n  for (const c of cods) (porCodigo[c] && porCodigo[c].Disponible !== false ? ok : invalidos).push(c);\n  return { ok, invalidos };\n}\nfunction nuevaReferencia(prefijo) {\n  const d = new Date().toISOString().slice(0, 10).replace(/-/g, '');\n  return `DMG-${prefijo}-${d}-${Math.random().toString(36).slice(2, 7).toUpperCase()}`;\n}\nconst respuesta = (datos, extra = {}) => [{ json: { tipo: 'respuesta', ok: true, datos, ...extra } }];\nconst error = (motivo, datos = {}) => [{ json: { tipo: 'respuesta', ok: false, datos: { error: motivo, ...datos } } }];\n\nif (!base.autorizado) return [{ json: { tipo: 'respuesta', ok: false, http: 401, datos: { error: 'no autorizado' } } }];\n\nconst H = base.herramienta;\n\n// ---------- cotizar ----------\nif (H === 'cotizar') {\n  let cods = lista(P.flujos);\n  let origen = 'pedidos';\n  if (!cods.length) {\n    const rubro = String(P.rubro || '').toLowerCase();\n    cods = catalogo.filter(f => f.Esencial && String(f.Rubro).toLowerCase().includes(rubro || '###'))\n      .map(f => String(f.Codigo).toUpperCase());\n    origen = 'esenciales del rubro';\n  }\n  const { ok, invalidos } = validarCodigos(cods);\n  if (!ok.length) {\n    const rubros = unicos(catalogo.map(f => f.Rubro));\n    return error('faltan flujos o rubro', { rubros_disponibles: rubros, invalidos });\n  }\n  const legales = ok.filter(c => c.startsWith('LEGAL-'));\n  const resto = ok.filter(c => !c.startsWith('LEGAL-'));\n  const plan = planPorId(P.plan) || planPara(resto.length);\n  const opciones = [];\n  if (resto.length) {\n    const recomendado = planPara(resto.length);\n    for (const p of C.planes) if (p.max_flujos >= resto.length) opciones.push(precioPlan(p, !sub));\n    var recomendadoId = recomendado ? recomendado.id : null;\n  }\n  return respuesta({\n    pais: pais || 'desconocido', moneda,\n    pais_pendiente: !pais ? 'Preguntar el país antes de cerrar: en Argentina se cobra en ARS, en Brasil en BRL y en el resto en USD.' : null,\n    flujos: ok.map(ficha), origen_flujos: origen, invalidos,\n    plan_recomendado: recomendadoId || null,\n    plan_pedido: plan ? plan.id : null,\n    opciones,\n    opciones_legal: legales.length ? (C.planes_legal || []).map(p => precioPlan(p, !sub)) : [],\n    nota_precios: C.nota_precios,\n    garantia: `${C.garantia_dias} días de garantía: si no queda conforme, se devuelve la implementación.`,\n    promo: promoVigente() && !sub ? `Lanzamiento: ${Math.round(C.promo_lanzamiento.descuento_implementacion * 100)}% menos en la implementación y ${C.promo_lanzamiento.meses_gratis} meses sin cargo (quedan ${C.promo_lanzamiento.cupos_restantes} cupos).` : null,\n    condiciones: 'Sin permanencia. La mensualidad empieza a cobrarse al mes de la implementación (o después de los meses sin cargo).',\n  }, { accionPendiente: 'mantener' });\n}\n\n// ---------- requisitos ----------\nif (H === 'requisitos') {\n  const { ok, invalidos } = validarCodigos(lista(P.flujos).length ? lista(P.flujos) : flujosSub);\n  const reqs = unicos(ok.flatMap(c => String(porCodigo[c].Requisitos || '').split(';').map(s => s.trim()).filter(Boolean)));\n  return respuesta({ flujos: ok.map(ficha), requisitos: reqs, invalidos }, { accionPendiente: 'mantener' });\n}\n\n// ---------- estado de cuenta ----------\nif (H === 'estado_cuenta') {\n  if (!sub) return error('no encontré una suscripción con este contacto', { sugerencia: 'pedir el email o el teléfono con el que contrató' });\n  if (!verificado) return error('para ver datos de la cuenta tiene que escribir desde el WhatsApp registrado');\n  return respuesta({\n    empresa: sub.Empresa, plan: sub.Plan, estado: sub.Estado, moneda: sub.Moneda,\n    mensual_txt: sub.MontoMensual ? fmt(sub.MontoMensual, sub.Moneda) : null,\n    proximo_cobro: sub.ProximoCobro || null,\n    flujos_activos: flujosSub.filter(c => !pausadosSub.includes(c)).map(ficha).filter(Boolean),\n    flujos_pausados: pausadosSub.map(ficha).filter(Boolean),\n    cupo_plan: (planPorId(sub.Plan) || {}).max_flujos || null,\n    pagos_pendientes: pagosCli.filter(x => x.Estado === 'Pendiente').map(x => ({ concepto: x.Concepto, monto_txt: fmt(x.Monto, x.Moneda), vence: x.Vence, link: x.Link })),\n    ultimo_pago: (pagosCli.filter(x => x.Estado === 'Aprobado').sort((a, b) => String(b.FechaPago).localeCompare(String(a.FechaPago)))[0] || {}).FechaPago || null,\n    reclamos_abiertos: reclamosCli.filter(x => x.Estado !== 'Resuelto').map(x => ({ ticket: x.Ticket, estado: x.Estado, categoria: x.Categoria })),\n    fecha_baja: sub.FechaBaja || null,\n  }, { accionPendiente: 'mantener' });\n}\n\n// ---------- contratar (implementación nueva o upgrade) ----------\nif (H === 'contratar') {\n  if (!pais) return error('falta el país para definir moneda y medio de pago');\n  let { ok, invalidos } = validarCodigos(lista(P.flujos));\n  const pidioLegal = esPlanLegal(planPorId(P.plan)) || (ok.length && ok.every(c => c.startsWith('LEGAL-')));\n  if (!pidioLegal && ok.some(c => c.startsWith('LEGAL-'))) return error('DM Legal se contrata por separado de los otros flujos: hacer dos contrataciones');\n  if (pidioLegal) {\n    if (sub && ['Activa', 'Morosa'].includes(sub.Estado)) return error('ya tiene una suscripción activa: para sumar DM Legal derivar al equipo');\n    if (!ctx.email && !ctx.telefono) return error('falta un email o teléfono del cliente');\n    const planL = esPlanLegal(planPorId(P.plan)) ? planPorId(P.plan) : C.planes_legal[0];\n    const precioL = precioPlan(planL, true);\n    const flujosL = catalogo.filter(f => String(f.Codigo).startsWith('LEGAL-')).map(f => String(f.Codigo).toUpperCase());\n    ok = flujosL;\n    P.plan = planL.id;\n    var legalForzado = { plan: planL, precio: precioL };\n  }\n  const noLegales = pidioLegal ? ok : ok.filter(c => !c.startsWith('LEGAL-'));\n  const esUpgrade = !pidioLegal && !!sub && ['Activa', 'Morosa'].includes(sub.Estado);\n  if (esUpgrade && !verificado) return error('los cambios de plan se piden desde el WhatsApp registrado');\n  const totalFlujos = esUpgrade ? unicos([...flujosSub, ...noLegales]).length : noLegales.length;\n  if (!totalFlujos) return error('faltan los flujos a contratar', { invalidos });\n  const plan = legalForzado ? legalForzado.plan : (planPorId(P.plan) || planPara(totalFlujos));\n  if (!plan) return error('supera el plan más grande: derivar al equipo');\n  if (!legalForzado && esPlanLegal(plan)) return error('los planes de DM Legal son solo para los flujos LEGAL');\n  if (!legalForzado && totalFlujos > plan.max_flujos) return error(`el plan ${plan.nombre} admite ${plan.max_flujos} flujos y se pidieron ${totalFlujos}`, { plan_sugerido: (planPara(totalFlujos) || {}).id });\n  if (!ctx.email && !ctx.telefono) return error('falta un email o teléfono del cliente');\n\n  let concepto, monto, precio;\n  if (esUpgrade) {\n    const actual = planPorId(sub.Plan);\n    if (esPlanLegal(actual)) return error('es una cuenta de DM Legal: los cambios de plan los gestiona el equipo, derivar');\n    if (actual && plan.max_flujos <= actual.max_flujos) return error('el plan actual ya cubre esos flujos: usar proponer_cambio para activarlos');\n    concepto = 'Upgrade';\n    monto = Math.max(0, plan.implementacion[moneda] - (actual ? actual.implementacion[moneda] : 0));\n    precio = precioPlan(plan, false);\n  } else {\n    concepto = 'Implementación';\n    precio = precioPlan(plan, true);\n    monto = precio.implementacion;\n  }\n  const referencia = nuevaReferencia(concepto === 'Upgrade' ? 'UPG' : 'IMP');\n  const idiomaCli = ['es', 'pt', 'en'].includes(ctx.idioma) ? ctx.idioma : (pais === 'BR' ? 'pt' : 'es');\n  const conceptoTxt = { es: { Implementación: 'Implementación', Upgrade: 'Cambio de plan' }, pt: { Implementación: 'Implementação', Upgrade: 'Mudança de plano' }, en: { Implementación: 'Setup', Upgrade: 'Plan upgrade' } }[idiomaCli][concepto];\n  const descripcion = `DM Global · ${conceptoTxt} · plan ${plan.nombre}`;\n  const notif = `${C.n8n_publico}/webhook/ventas-pagos?p=${proveedor === 'mercadopago' ? 'mp' : 'dlocal'}`;\n  const vence = new Date(Date.now() + 3 * 864e5).toISOString().slice(0, 10);\n  const flujosContratados = esUpgrade ? unicos([...flujosSub, ...noLegales]) : noLegales;\n\n  return [{ json: {\n    tipo: 'pago', ok: true, proveedor,\n    mpBody: {\n      items: [{ title: descripcion, quantity: 1, unit_price: monto, currency_id: moneda }],\n      external_reference: referencia,\n      notification_url: notif,\n      payer: ctx.email ? { email: ctx.email } : undefined,\n      back_urls: { success: `${C.sitio}/gracias`, failure: `${C.sitio}/pago-pendiente`, pending: `${C.sitio}/pago-pendiente` },\n      auto_return: 'approved',\n      statement_descriptor: 'DMGLOBAL',\n    },\n    dlocalBody: {\n      currency: moneda, amount: monto, country: pais, order_id: referencia, description: descripcion,\n      notification_url: notif, success_url: `${C.sitio}/gracias`, back_url: C.sitio,\n    },\n    pagoFields: {\n      Referencia: referencia, ContactoId: ctx.contactoId || '', ClienteId: (sub && sub.ClienteId) || '',\n      Nombre: ctx.nombre || '', Telefono: ctx.telefono || '', Email: ctx.email || '',\n      Concepto: concepto, Plan: plan.id, Monto: monto, Moneda: moneda, Proveedor: proveedor,\n      Estado: 'Pendiente', Vence: vence,\n      Detalle: JSON.stringify({ flujos: flujosContratados, promo: precio.promo_aplicada, meses_gratis: precio.meses_gratis,\n        mensual: plan.mensual[moneda], pais, idioma: idiomaCli, empresa: ctx.empresa || '',\n        rubros: unicos(flujosContratados.map(c => (porCodigo[c] || {}).Rubro).filter(Boolean)) }),\n    },\n    suscripcionFields: esUpgrade ? null : {\n      ContactoId: ctx.contactoId || `tel:${ctx.telefono || ctx.email}`,\n      Nombre: ctx.nombre || '', Empresa: ctx.empresa || '', Telefono: ctx.telefono || '', Email: ctx.email || '',\n      Pais: pais, Moneda: moneda, Idioma: idiomaCli, Plan: plan.id,\n      Flujos: flujosContratados.join(','), Estado: 'Pendiente de pago', Promo: precio.promo_aplicada,\n      MontoMensual: plan.mensual[moneda], Proveedor: proveedor,\n    },\n    datos: {\n      concepto, plan: plan.nombre, monto_txt: fmt(monto), mensual_txt: precio.mensual_txt,\n      meses_gratis: precio.meses_gratis, flujos: flujosContratados.map(ficha).filter(Boolean),\n      vence, proveedor, invalidos,\n    },\n  } }];\n}\n\n// ---------- proponer cambio de flujos ----------\nif (H === 'proponer_cambio') {\n  if (!sub) return error('no hay una suscripción asociada a este contacto');\n  if (!verificado) return error('los cambios de flujos se piden desde el WhatsApp registrado de la cuenta');\n  if (!['Activa'].includes(sub.Estado)) return error(`la cuenta está en estado ${sub.Estado}: derivar al equipo`);\n  const accion = String(P.accion || '').toLowerCase();\n  if (!['activar', 'pausar', 'reanudar', 'quitar', 'cambiar'].includes(accion)) return error('acción no válida');\n  const { ok, invalidos } = validarCodigos(lista(P.flujos));\n  const reemplazo = validarCodigos(lista(P.reemplazo)).ok;\n  if (!ok.length) return error('no reconocí los flujos', { invalidos, sugerencia: 'pedir el nombre o código del flujo' });\n\n  const ops = [];\n  if (accion === 'activar') ok.filter(c => !flujosSub.includes(c)).forEach(c => ops.push({ op: 'activar', flujo: c }));\n  if (accion === 'reanudar') ok.filter(c => pausadosSub.includes(c)).forEach(c => ops.push({ op: 'reanudar', flujo: c }));\n  if (accion === 'pausar') ok.filter(c => flujosSub.includes(c) && !pausadosSub.includes(c)).forEach(c => ops.push({ op: 'pausar', flujo: c }));\n  if (accion === 'quitar') ok.filter(c => flujosSub.includes(c)).forEach(c => ops.push({ op: 'quitar', flujo: c }));\n  if (accion === 'cambiar') {\n    ok.filter(c => flujosSub.includes(c)).forEach(c => ops.push({ op: 'quitar', flujo: c }));\n    reemplazo.filter(c => !flujosSub.includes(c)).forEach(c => ops.push({ op: 'activar', flujo: c }));\n  }\n  if (!ops.length) return error('no hay nada para cambiar: los flujos ya están en ese estado', { flujos: ok.map(ficha) });\n  if (ops.length > 10) return error('son más de 10 cambios juntos: derivar al equipo');\n  if (ops.some(o => o.flujo.startsWith('LEGAL-')) && !flujosSub.some(c => c.startsWith('LEGAL-'))) return error('DM Legal se agrega con el equipo: derivar');\n\n  const resultantes = unicos([...flujosSub.filter(c => !ops.some(o => o.op === 'quitar' && o.flujo === c)), ...ops.filter(o => o.op === 'activar').map(o => o.flujo)]);\n  const actual = planPorId(sub.Plan);\n  if (actual && resultantes.length > actual.max_flujos) {\n    const sig = planPara(resultantes.length);\n    return respuesta({\n      requiere_upgrade: true, plan_actual: actual.nombre, cupo: actual.max_flujos, flujos_resultantes: resultantes.length,\n      plan_sugerido: sig ? precioPlan(sig, false) : null,\n      diferencia_implementacion_txt: sig ? fmt(sig.implementacion[moneda] - actual.implementacion[moneda]) : null,\n      siguiente_paso: 'Si acepta, usar la herramienta contratar con plan sugerido y los flujos nuevos.',\n    }, { accionPendiente: null });\n  }\n  const pendiente = { id: nuevaReferencia('CAM'), ops, expira: new Date(Date.now() + C.confirmacion_minutos * 6e4).toISOString() };\n  return respuesta({\n    resumen: ops.map(o => ({ accion: o.op, ...ficha(o.flujo) })),\n    pedir_confirmacion: `Para aplicar el cambio, el cliente tiene que responder ${C.palabras_confirmacion[0]} (vale ${C.confirmacion_minutos} minutos).`,\n    flujos_en_plan_despues: `${resultantes.length} de ${actual ? actual.max_flujos : '?'}`,\n  }, { accionPendiente: pendiente });\n}\n\n// ---------- confirmar o cancelar cambio ----------\nif (H === 'cancelar_cambio') return respuesta({ cancelado: true }, { accionPendiente: null });\n\nif (H === 'confirmar_cambio') {\n  const pend = ctx.accionPendiente;\n  if (!pend || !Array.isArray(pend.ops)) return error('no hay ningún cambio pendiente de confirmar', {}, );\n  if (new Date(pend.expira) < new Date()) return [{ json: { tipo: 'respuesta', ok: false, accionPendiente: null, datos: { error: 'la confirmación venció: volver a proponer el cambio' } } }];\n  const msg = String(ctx.mensaje || '').toUpperCase();\n  if (!C.palabras_confirmacion.some(w => msg.includes(w))) return error(`el cliente no escribió ${C.palabras_confirmacion[0]}`);\n  if (!verificado) return error('la confirmación tiene que llegar desde el WhatsApp registrado');\n  if (pend.tipo === 'plan') {\n    const pl = planPorId(pend.plan);\n    return respuesta({ plan_nuevo: pl.nombre, mensual_txt: fmt(pl.mensual[moneda]), desde: sub.ProximoCobro || 'el próximo cobro' }, {\n      accionPendiente: null,\n      escrituras: [{ tabla: 'Suscripciones', metodo: 'PATCH', recId: subId, body: { typecast: true, fields: { Plan: pl.id, MontoMensual: pl.mensual[moneda] } } }],\n      avisoTipo: 'cambios', avisoTexto: `↘️ Cambio de plan · ${sub.Empresa || sub.Nombre}: ${sub.Plan} → ${pl.id} (${fmt(pl.mensual[moneda])}/mes desde ${sub.ProximoCobro || '-'})`,\n    });\n  }\n  if (pend.tipo === 'baja') {\n    const fechaBaja = sub.ProximoCobro || new Date().toISOString().slice(0, 10);\n    return respuesta({ baja_programada: true, servicio_hasta: fechaBaja, datos: 'Puede pedir la exportación de sus datos hasta esa fecha.' }, {\n      accionPendiente: null,\n      escrituras: [{ tabla: 'Suscripciones', metodo: 'PATCH', recId: subId, body: { typecast: true, fields: { Estado: 'Baja programada', FechaBaja: fechaBaja, MotivoBaja: pend.motivo || '' } } }],\n      avisoTipo: 'bajas', avisoTexto: `👋 Baja confirmada · ${sub.Empresa || sub.Nombre} · servicio hasta ${fechaBaja}\\nMotivo: ${pend.motivo || 'no indicó'}\\nPlan ${sub.Plan} · ${fmt(sub.MontoMensual, sub.Moneda)}/mes. Vale la pena una llamada antes de esa fecha.`,\n    });\n  }\n  return [{ json: {\n    tipo: 'cambios', ok: true, ops: pend.ops, pendienteId: pend.id,\n    sub: { id: subId, ClienteId: sub.ClienteId, ContactoId: sub.ContactoId, Empresa: sub.Empresa, Nombre: sub.Nombre, N8nUrl: sub.N8nUrl, flujos: flujosSub, pausados: pausadosSub },\n    catalogo: Object.fromEntries(pend.ops.map(o => [o.flujo, ficha(o.flujo)])),\n  } }];\n}\n\n\n// ---------- reclamos ----------\nif (H === 'registrar_reclamo') {\n  const desc = String(P.descripcion || '').trim();\n  if (desc.length < 5) return error('falta la descripción del reclamo');\n  const CATS = ['tecnico', 'facturacion', 'servicio', 'comercial', 'otro'];\n  const categoria = CATS.includes(String(P.categoria)) ? String(P.categoria) : 'otro';\n  let prioridad = ['alta', 'media', 'baja'].includes(String(P.urgencia)) ? String(P.urgencia) : 'media';\n  if (sub && categoria === 'tecnico' && /no funciona|caído|caido|parado|no anda|parou|down|not working/i.test(desc)) prioridad = 'alta';\n  if (categoria === 'facturacion' && /doble|duplicad|dos veces|cobrado de m[aá]s|duplicate|twice/i.test(desc)) prioridad = 'alta';\n  const horas = C.sla_horas[prioridad];\n  const ticket = nuevaReferencia('REC');\n  const vence = new Date(Date.now() + horas * 36e5).toISOString();\n  return respuesta({ ticket, prioridad, respuesta_en: `${horas} horas`, categoria }, {\n    escrituras: [{ tabla: 'Reclamos', metodo: 'POST', body: { typecast: true, records: [{ fields: {\n      Ticket: ticket, ContactoId: ctx.contactoId || '', ClienteId: (sub && sub.ClienteId) || '', Nombre: ctx.nombre || (sub && sub.Nombre) || '',\n      Telefono: ctx.telefono || '', Canal: ctx.canal || '', Categoria: categoria, Prioridad: prioridad, Descripcion: desc.slice(0, 2000),\n      Flujo: lista(P.flujo).join(','), Estado: 'Abierto', VenceSLA: vence, EsCliente: !!sub } }] } }],\n    avisoTipo: 'reclamos',\n    avisoTexto: `🎫 Reclamo ${ticket} · prioridad ${prioridad.toUpperCase()} · ${categoria}\\n${(sub && sub.Empresa) || ctx.nombre || ''} · ${ctx.telefono || ctx.contactoId}${sub ? ' · CLIENTE plan ' + sub.Plan : ''}\\n\"${desc.slice(0, 400)}\"\\nResponder antes de: ${vence.slice(0, 16).replace('T', ' ')} UTC`,\n    accionPendiente: 'mantener',\n  });\n}\nif (H === 'estado_reclamo') {\n  const t = String(P.ticket || '').toUpperCase().trim();\n  const lista_ = reclamosCli.filter(x => !t || String(x.Ticket).toUpperCase() === t)\n    .map(x => ({ ticket: x.Ticket, estado: x.Estado, categoria: x.Categoria, prioridad: x.Prioridad, novedad_del_equipo: x.Respuesta || null }));\n  if (!lista_.length) return error(t ? `no encontré el reclamo ${t} para este contacto` : 'no hay reclamos registrados para este contacto');\n  return respuesta({ reclamos: lista_.slice(0, 5) }, { accionPendiente: 'mantener' });\n}\n\n// ---------- diagnóstico de flujos ----------\nif (H === 'diagnosticar_flujo') {\n  if (!sub || !verificado) return error('el diagnóstico de flujos es para clientes, desde su WhatsApp registrado');\n  const cods = lista(P.flujos || P.flujo).filter(c => flujosSub.includes(c));\n  const objetivo = cods.length ? cods : flujosSub.filter(c => !pausadosSub.includes(c));\n  return [{ json: { tipo: 'diagnostico', ok: true, flujos: objetivo.slice(0, 10), pausados: pausadosSub,\n    sub: { id: subId, ClienteId: sub.ClienteId, ContactoId: sub.ContactoId, Empresa: sub.Empresa, Nombre: sub.Nombre, Telefono: sub.Telefono, N8nUrl: sub.N8nUrl, Plan: sub.Plan },\n    catalogo: Object.fromEntries(objetivo.map(c => [c, ficha(c)])), sintoma: String(P.descripcion || ctx.mensaje || '').slice(0, 500) } }];\n}\n\n// ---------- cambio de plan ----------\nif (H === 'cambiar_plan') {\n  if (!sub || !verificado) return error('los cambios de plan se piden desde el WhatsApp registrado');\n  const nuevo = planPorId(P.plan); const actual = planPorId(sub.Plan);\n  if (!nuevo) return error('plan no válido', { planes: C.planes.map(x => x.id) });\n  if (esPlanLegal(nuevo) || esPlanLegal(actual)) return error('los cambios de plan de DM Legal los gestiona el equipo: derivar');\n  if (actual && nuevo.id === actual.id) return error('ya está en ese plan');\n  if (actual && nuevo.max_flujos > actual.max_flujos) {\n    return error('es una subida de plan: usar la herramienta contratar con ese plan (se paga la diferencia de implementación)', { plan: nuevo.id });\n  }\n  const activos = flujosSub.length;\n  if (activos > nuevo.max_flujos) return error(`tiene ${activos} flujos y el plan ${nuevo.nombre} admite ${nuevo.max_flujos}: primero hay que quitar ${activos - nuevo.max_flujos}`, { flujos: flujosSub.map(ficha) });\n  return respuesta({ plan_actual: actual ? actual.nombre : sub.Plan, plan_nuevo: nuevo.nombre, mensual_nuevo_txt: fmt(nuevo.mensual[moneda]),\n    desde: sub.ProximoCobro || 'el próximo cobro', pedir_confirmacion: `Responder ${C.palabras_confirmacion[0]} para confirmar.` },\n    { accionPendiente: { id: nuevaReferencia('PLN'), tipo: 'plan', plan: nuevo.id, ops: [], expira: new Date(Date.now() + C.confirmacion_minutos * 6e4).toISOString() } });\n}\n\n// ---------- baja ----------\nif (H === 'solicitar_baja') {\n  if (!sub || !verificado) return error('la baja se pide desde el WhatsApp registrado de la cuenta');\n  if (['Baja', 'Baja programada'].includes(sub.Estado)) return error(`la cuenta ya está en estado ${sub.Estado}`, { fecha_baja: sub.FechaBaja });\n  const inicio = planPorId('inicio');\n  return respuesta({\n    servicio_hasta: sub.ProximoCobro || 'fin del período pago', sin_penalidad: true,\n    alternativas: [\n      'Pausar algunos flujos sin perder la configuración',\n      inicio && sub.Plan !== 'inicio' && flujosSub.length <= inicio.max_flujos ? `Bajar al plan Inicio por ${fmt(inicio.mensual[moneda])} al mes` : null,\n      'Una llamada con el equipo para revisar qué no está funcionando',\n    ].filter(Boolean),\n    pedir_confirmacion: `Si igual quiere la baja, responder ${C.palabras_confirmacion[0]}.`,\n  }, { accionPendiente: { id: nuevaReferencia('BAJ'), tipo: 'baja', motivo: String(P.motivo || '').slice(0, 300), ops: [], expira: new Date(Date.now() + C.confirmacion_minutos * 6e4).toISOString() } });\n}\n\n// ---------- datos de la cuenta ----------\nif (H === 'actualizar_datos') {\n  if (!sub || !verificado) return error('los datos de la cuenta se cambian desde el WhatsApp registrado');\n  const campos = {};\n  if (P.email && /@/.test(P.email)) campos.Email = String(P.email).trim();\n  if (P.empresa) campos.Empresa = String(P.empresa).slice(0, 120);\n  if (P.razon_social) campos.RazonSocial = String(P.razon_social).slice(0, 160);\n  if (P.id_fiscal) campos.IdFiscal = String(P.id_fiscal).replace(/[^\\w.\\-\\/]/g, '').slice(0, 30);\n  if (P.nombre) campos.Nombre = String(P.nombre).slice(0, 80);\n  if (!Object.keys(campos).length) return error('no hay datos válidos para actualizar (email, empresa, razón social, ID fiscal o nombre)');\n  return respuesta({ actualizados: Object.keys(campos) }, {\n    escrituras: [{ tabla: 'Suscripciones', metodo: 'PATCH', recId: subId, body: { typecast: true, fields: campos } }],\n    accionPendiente: 'mantener' });\n}\n\n// ---------- satisfacción ----------\nif (H === 'registrar_satisfaccion') {\n  if (!sub) return error('la encuesta es solo para clientes');\n  const nota = Math.round(Number(P.nota));\n  if (!(nota >= 0 && nota <= 10)) return error('la nota tiene que ser de 0 a 10');\n  const coment = String(P.comentario || '').slice(0, 500);\n  const esc = [{ tabla: 'Suscripciones', metodo: 'PATCH', recId: subId, body: { typecast: true, fields: { NPS: nota, NPSComentario: coment, NPSFecha: new Date().toISOString().slice(0, 10) } } }];\n  let ticket = null;\n  if (nota <= 6) {\n    ticket = nuevaReferencia('REC');\n    esc.push({ tabla: 'Reclamos', metodo: 'POST', body: { typecast: true, records: [{ fields: { Ticket: ticket, ContactoId: sub.ContactoId || ctx.contactoId || '',\n      ClienteId: sub.ClienteId || '', Nombre: sub.Nombre || '', Telefono: sub.Telefono || '', Canal: ctx.canal || '', Categoria: 'servicio', Prioridad: 'media',\n      Descripcion: `Encuesta de satisfacción: ${nota}/10. ${coment}`, Estado: 'Abierto', VenceSLA: new Date(Date.now() + C.sla_horas.media * 36e5).toISOString(), EsCliente: true } }] } });\n  }\n  return respuesta({ nota, seguimiento: ticket ? `Se abrió el ticket ${ticket} para que el equipo lo contacte` : null }, {\n    escrituras: esc, accionPendiente: 'mantener',\n    avisoTipo: nota <= 6 ? 'reclamos' : 'nps',\n    avisoTexto: `${nota <= 6 ? '😟' : nota >= 9 ? '🤩' : '🙂'} Encuesta · ${sub.Empresa || sub.Nombre}: ${nota}/10${coment ? ' · \"' + coment + '\"' : ''}${ticket ? ' · ticket ' + ticket : ''}`,\n  });\n}\n\nreturn error(`herramienta desconocida: ${H}`);\n"
       },
-      "id": "4207a4b6-d510-4118-a462-49e8062a7d44",
+      "id": "52f8b52c-925d-4f53-8f29-c654ba1effbf",
       "name": "Resolver herramienta",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -280,7 +280,7 @@
                 },
                 "conditions": [
                   {
-                    "id": "40cb3445-34cb-40ae-9012-c5b038c917df",
+                    "id": "f2f827b9-aff1-4b71-a365-86e9293cba02",
                     "leftValue": "={{ $json.tipo }}",
                     "rightValue": "respuesta",
                     "operator": {
@@ -303,7 +303,7 @@
                 },
                 "conditions": [
                   {
-                    "id": "5d12db9d-fe23-4297-99b0-28881c5cdc4b",
+                    "id": "1f97e186-7267-4036-9e68-1b60e6c9a5e7",
                     "leftValue": "={{ $json.tipo }}",
                     "rightValue": "pago",
                     "operator": {
@@ -326,7 +326,7 @@
                 },
                 "conditions": [
                   {
-                    "id": "736c62bd-cbeb-4c8f-9519-2e9ba62d9ac3",
+                    "id": "dd9376c6-ea01-4f0a-9fcb-ae19a18ca6ca",
                     "leftValue": "={{ $json.tipo }}",
                     "rightValue": "cambios",
                     "operator": {
@@ -349,7 +349,7 @@
                 },
                 "conditions": [
                   {
-                    "id": "cab60ec5-3b87-49f9-bea3-28b98fa63668",
+                    "id": "4ac87f74-3b3b-47a2-9278-b75b023a4a35",
                     "leftValue": "={{ $json.tipo }}",
                     "rightValue": "diagnostico",
                     "operator": {
@@ -367,7 +367,7 @@
         },
         "options": {}
       },
-      "id": "82549393-73f9-43f6-aaf2-e195ac305fec",
+      "id": "76fd2042-3e75-4c83-a59b-9f067a9006d4",
       "name": "Tipo de resultado",
       "type": "n8n-nodes-base.switch",
       "typeVersion": 3,
@@ -382,7 +382,7 @@
         "responseBody": "={{ JSON.stringify({ ok: $json.ok, tipo: $json.tipo, datos: $json.datos, accionPendiente: $json.accionPendiente === undefined ? 'mantener' : $json.accionPendiente }) }}",
         "options": {}
       },
-      "id": "81e37b0c-5224-491f-89bf-2019d180005a",
+      "id": "b26be606-8788-4831-bcba-ffe9080c23c8",
       "name": "Responder resultado",
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.1,
@@ -395,7 +395,7 @@
       "parameters": {
         "jsCode": "// Convierte la lista \"escrituras\" en un item por escritura de Airtable (POST o PATCH).\nconst out = [];\nfor (const it of $input.all()) {\n  for (const e of (it.json.escrituras || [])) {\n    if (!e || !e.tabla || !e.body) continue;\n    if (e.metodo === 'PATCH' && !e.recId) continue;\n    out.push({ json: { tabla: e.tabla, metodo: e.metodo === 'PATCH' ? 'PATCH' : 'POST', recId: e.recId || '', body: e.body } });\n  }\n}\nreturn out;\n"
       },
-      "id": "fdde221d-5808-4981-abfb-8ab1dccb5da2",
+      "id": "b820e723-c19d-46af-99b8-4c2eb448d1a5",
       "name": "Expandir escrituras",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -417,7 +417,7 @@
                 },
                 "conditions": [
                   {
-                    "id": "1a689049-9b51-4f58-aba9-67ebf8f9877f",
+                    "id": "1a9c72af-3728-4b74-98de-7f5dd19b8110",
                     "leftValue": "={{ $json.metodo }}",
                     "rightValue": "POST",
                     "operator": {
@@ -440,7 +440,7 @@
                 },
                 "conditions": [
                   {
-                    "id": "eb1f1f7f-5859-40f6-984e-3d3c2d30eb8d",
+                    "id": "194890cb-b056-4a74-8b0d-b16c69e103d4",
                     "leftValue": "={{ $json.metodo }}",
                     "rightValue": "PATCH",
                     "operator": {
@@ -458,7 +458,7 @@
         },
         "options": {}
       },
-      "id": "7459b168-fd28-442d-9b1e-d02aaea50a0a",
+      "id": "7c463371-5c76-41bc-99aa-b63c64944f84",
       "name": "Tipo de escritura",
       "type": "n8n-nodes-base.switch",
       "typeVersion": 3,
@@ -485,7 +485,7 @@
           }
         }
       },
-      "id": "ec229862-ab2d-48d5-a383-ac16a93184eb",
+      "id": "9f709a11-4a5d-434c-9fbc-4a72c6360a07",
       "name": "Crear en Airtable",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
@@ -519,7 +519,7 @@
           }
         }
       },
-      "id": "462ba8c5-69d8-4527-9333-abd70a9641e9",
+      "id": "3915dd3f-30d5-4c7b-bd8d-7af1feac1596",
       "name": "Actualizar en Airtable",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
@@ -539,7 +539,7 @@
       "parameters": {
         "jsCode": "// Reparte un aviso entre las personas del equipo que reciben ese tipo de aviso.\n// Espera en el item: avisoTexto, avisoTipo. Usa la lista \"equipo\" del CONFIG.\nconst C = $('CONFIG + validar').first().json.config;\nconst out = [];\nfor (const it of $input.all()) {\n  const { avisoTexto, avisoTipo } = it.json;\n  if (!avisoTexto) continue;\n  for (const p of (C.equipo || [])) {\n    if (!p.whatsapp || !(p.recibe || []).includes(avisoTipo)) continue;\n    out.push({ json: { to: p.whatsapp, body: String(avisoTexto).slice(0, 1550), config: C } });\n  }\n}\nreturn out;\n"
       },
-      "id": "634f8c2f-6365-4806-9976-0921ffb33fd1",
+      "id": "01b1686c-e1fc-4624-8799-7d6f89c5080f",
       "name": "Avisos generales",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -552,7 +552,7 @@
       "parameters": {
         "jsCode": "// Revisa en el n8n del cliente si sus flujos están activos y si fallaron hace poco.\n// Si encuentra problemas abre un ticket técnico y avisa al equipo.\nconst C = $('CONFIG + validar').first().json.config;\nconst R = $json;\nconst sub = R.sub;\nconst http = (opts) => this.helpers.httpRequest({ json: true, timeout: 15000, ...opts });\n\nconst central = C.modo_n8n !== 'dedicado';\nlet n8n = null;\nif (central) {\n  if (C.n8n_central && C.n8n_central.api_key) n8n = { url: String(C.n8n_central.url).replace(/\\/$/, ''), key: C.n8n_central.api_key };\n} else try {\n  const cr = await http({ method: 'GET', url: `${C.crm_url}/api/clients/${encodeURIComponent(sub.ClienteId)}/credentials` });\n  const k = (cr.credentials || {}).n8n || {};\n  if (k.api_key) n8n = { url: String(k.base_url || sub.N8nUrl || '').replace(/\\/$/, ''), key: k.api_key };\n} catch (e) { n8n = null; }\n\nconst resultados = [];\nlet workflows = [];\nlet errorAcceso = null;\nif (n8n) {\n  try { workflows = (await http({ method: 'GET', url: `${n8n.url}/api/v1/workflows?limit=250`, headers: { 'X-N8N-API-KEY': n8n.key } })).data || []; }\n  catch (e) { errorAcceso = String(e.message || e).slice(0, 150); }\n} else errorAcceso = central ? 'falta la API key del n8n central en el CONFIG de VENTAS-05' : 'sin credenciales del n8n del cliente en el CRM';\n\nfor (const cod of R.flujos) {\n  const nombre = (R.catalogo[cod] || {}).nombre || cod;\n  if (errorAcceso) { resultados.push({ flujo: cod, nombre, estado: 'sin_acceso' }); continue; }\n  const pref = String((R.catalogo[cod] || {}).n8n || cod).toUpperCase();\n  const wf = workflows.find(w => { const n = String(w.name || '').toUpperCase(); return n.startsWith(pref) || n.startsWith(cod); });\n  if (!wf) { resultados.push({ flujo: cod, nombre, estado: R.pausados.includes(cod) ? 'pendiente_instalacion' : 'no_instalado' }); continue; }\n  let errores = [], ultimoOk = null;\n  try {\n    const e = await http({ method: 'GET', url: `${n8n.url}/api/v1/executions?workflowId=${wf.id}&status=error&limit=3`, headers: { 'X-N8N-API-KEY': n8n.key } });\n    errores = (e.data || []).map(x => x.stoppedAt || x.startedAt).filter(Boolean);\n    const o = await http({ method: 'GET', url: `${n8n.url}/api/v1/executions?workflowId=${wf.id}&status=success&limit=1`, headers: { 'X-N8N-API-KEY': n8n.key } });\n    ultimoOk = ((o.data || [])[0] || {}).stoppedAt || null;\n  } catch (e) { /* sin historial disponible */ }\n  const errorReciente = errores.length && (!ultimoOk || errores[0] > ultimoOk);\n  const estado = !wf.active ? (R.pausados.includes(cod) ? 'pausado' : 'inactivo') : errorReciente ? 'con_errores' : 'ok';\n  resultados.push({ flujo: cod, nombre, estado, ultimo_ok: ultimoOk, ultimos_errores: errores.slice(0, 3) });\n}\n\nconst problemas = resultados.filter(r => ['inactivo', 'con_errores', 'no_instalado', 'sin_acceso'].includes(r.estado));\nconst escrituras = [];\nlet ticket = null;\nif (problemas.length) {\n  ticket = `DMG-REC-${new Date().toISOString().slice(0, 10).replace(/-/g, '')}-${Math.random().toString(36).slice(2, 7).toUpperCase()}`;\n  escrituras.push({ tabla: 'Reclamos', metodo: 'POST', body: { typecast: true, records: [{ fields: {\n    Ticket: ticket, ContactoId: sub.ContactoId || '', ClienteId: sub.ClienteId || '', Nombre: sub.Nombre || '', Telefono: sub.Telefono || '',\n    Canal: 'whatsapp', Categoria: 'tecnico', Prioridad: 'alta', Flujo: problemas.map(p => p.flujo).join(','), Estado: 'Abierto', EsCliente: true,\n    Descripcion: `Diagnóstico automático. Síntoma informado: ${R.sintoma || '-'}\\n` + problemas.map(p => `${p.flujo}: ${p.estado}${p.ultimos_errores && p.ultimos_errores.length ? ' (último error ' + p.ultimos_errores[0] + ')' : ''}`).join('\\n'),\n    VenceSLA: new Date(Date.now() + C.sla_horas.alta * 36e5).toISOString() } }] } });\n}\n\nreturn [{ json: {\n  respuestaAgente: { ok: true, tipo: 'diagnostico', accionPendiente: 'mantener', datos: {\n    resultados: resultados.map(r => ({ flujo: r.flujo, nombre: r.nombre, estado: r.estado, ultimo_funcionamiento_ok: r.ultimo_ok || null })),\n    ticket, respuesta_en: ticket ? `${C.sla_horas.alta} horas` : null,\n    nota: errorAcceso ? 'No se pudo revisar el n8n; el equipo lo revisa a mano.' : (central ? 'Los flujos corren en el n8n central: un error puede venir de cualquier cliente que use ese flujo.' : null),\n  } },\n  escrituras,\n  avisoTipo: problemas.length ? 'reclamos' : '',\n  avisoTexto: problemas.length ? `🛠 Diagnóstico con problemas · ${sub.Empresa || sub.Nombre} · ticket ${ticket}\\n${problemas.map(p => `• ${p.flujo} (${p.nombre}): ${p.estado}`).join('\\n')}${errorAcceso ? '\\n' + errorAcceso : ''}` : '',\n} }];\n"
       },
-      "id": "d6e0a19c-f191-44c8-9bf0-66d08e561dac",
+      "id": "ba4cea1f-d491-43fe-ac89-c3074e32790d",
       "name": "Diagnosticar",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -567,7 +567,7 @@
         "responseBody": "={{ JSON.stringify($json.respuestaAgente) }}",
         "options": {}
       },
-      "id": "5438480a-92ef-476b-a2d7-b3a563719ffb",
+      "id": "3a548a5c-4f6f-4d3f-820c-62720f379f9e",
       "name": "Responder diagnóstico",
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.1,
@@ -589,7 +589,7 @@
                 },
                 "conditions": [
                   {
-                    "id": "dd781e0b-adb2-4fac-b118-962cc90d3cb9",
+                    "id": "be83219b-d33d-4e7b-ad0d-ee9e870bc046",
                     "leftValue": "={{ $json.proveedor }}",
                     "rightValue": "mercadopago",
                     "operator": {
@@ -612,7 +612,7 @@
                 },
                 "conditions": [
                   {
-                    "id": "c72db5b9-6667-4d0b-9f19-6359de1db644",
+                    "id": "8305efed-c9d9-40ed-9692-eda4f354075e",
                     "leftValue": "={{ $json.proveedor }}",
                     "rightValue": "dlocal",
                     "operator": {
@@ -630,7 +630,7 @@
         },
         "options": {}
       },
-      "id": "ef31eb0c-c782-4a03-8866-b714a47d742c",
+      "id": "ac9c9fd2-0e93-4693-9513-6f9bee2b9e24",
       "name": "Proveedor",
       "type": "n8n-nodes-base.switch",
       "typeVersion": 3,
@@ -650,7 +650,7 @@
         "jsonBody": "={{ JSON.stringify($json.mpBody) }}",
         "options": {}
       },
-      "id": "85eab15a-c269-42fe-861b-f2b993bba36c",
+      "id": "4b9e4d97-ed5b-4e8d-bf36-88f9a8e4a332",
       "name": "Crear pago Mercado Pago",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
@@ -677,7 +677,7 @@
         "jsonBody": "={{ JSON.stringify($json.dlocalBody) }}",
         "options": {}
       },
-      "id": "9f3d6bdc-ca0c-44a2-b018-40ae6f330535",
+      "id": "dadfe7a7-6f73-492c-945e-c83af1ba19e5",
       "name": "Crear pago dLocal Go",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
@@ -697,7 +697,7 @@
       "parameters": {
         "jsCode": "// Toma el link de pago devuelto por Mercado Pago (init_point) o dLocal Go (redirect_url)\n// y prepara los registros de Airtable y la respuesta para el agente.\nconst R = $('Resolver herramienta').first().json;\nconst link = $json.init_point || $json.redirect_url || $json.checkout_url || '';\nconst idExterno = String($json.id || '');\n\nif (!link) {\n  return [{ json: {\n    ok: false,\n    respuestaAgente: { ok: false, tipo: 'pago', accionPendiente: 'mantener',\n      datos: { error: 'no se pudo generar el link de pago: derivar al equipo', detalle: JSON.stringify($json).slice(0, 300) } },\n    avisoTexto: `⚠️ Falló la creación de un link de pago (${R.proveedor}) para ${R.pagoFields.Nombre || R.pagoFields.Telefono}. Ref ${R.pagoFields.Referencia}.`,\n    avisoTipo: 'pagos',\n  } }];\n}\n\nconst pago = { ...R.pagoFields, Link: link, IdExterno: idExterno };\nreturn [{ json: {\n  ok: true,\n  pagosBody: { typecast: true, records: [{ fields: pago }] },\n  suscripcionBody: R.suscripcionFields\n    ? { performUpsert: { fieldsToMergeOn: ['ContactoId'] }, typecast: true, records: [{ fields: R.suscripcionFields }] }\n    : null,\n  respuestaAgente: { ok: true, tipo: 'pago', accionPendiente: 'mantener', datos: { ...R.datos, link } },\n  avisoTexto: `💳 Link de pago enviado · ${pago.Nombre || pago.Telefono || pago.Email}\\n${pago.Concepto} plan ${pago.Plan}: ${R.datos.monto_txt} (${pago.Proveedor})\\nRef ${pago.Referencia}`,\n  avisoTipo: 'pagos',\n} }];\n"
       },
-      "id": "902de2ab-4670-449e-bf93-4c33524f29e4",
+      "id": "e9933fcb-c9b9-40eb-a66e-dcf207f2ff14",
       "name": "Registrar pago",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -712,7 +712,7 @@
         "responseBody": "={{ JSON.stringify($('Registrar pago').first().json.respuestaAgente) }}",
         "options": {}
       },
-      "id": "fe566ebb-9f9b-4f93-a000-c5760b08203d",
+      "id": "31c37a07-6a8d-4ba4-b0d2-fd80dd77c85d",
       "name": "Responder pago",
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.1,
@@ -731,7 +731,7 @@
           },
           "conditions": [
             {
-              "id": "2bd6b889-56bf-447a-80b4-fee48ef84f89",
+              "id": "cd76539b-cf20-4e7d-a8b0-f26d08bbdc28",
               "leftValue": "={{ $('Registrar pago').first().json.ok }}",
               "rightValue": "",
               "operator": {
@@ -745,7 +745,7 @@
         },
         "options": {}
       },
-      "id": "2b4f062f-26b6-47af-8ffc-7417cf63fbde",
+      "id": "2965f60e-0ff3-4172-a0dc-3b685a132256",
       "name": "¿Link generado?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2,
@@ -765,7 +765,7 @@
         "jsonBody": "={{ JSON.stringify($('Registrar pago').first().json.pagosBody) }}",
         "options": {}
       },
-      "id": "decb55ee-ab62-4ae2-b702-fa1621f03fce",
+      "id": "ed50ffe5-ece9-4d32-9d14-aa326d0dc465",
       "name": "Guardar pago",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
@@ -791,7 +791,7 @@
           },
           "conditions": [
             {
-              "id": "7102b529-2f92-4102-b7f6-6c449317d5c8",
+              "id": "2884a6fe-f388-4fc9-a573-195946590b82",
               "leftValue": "={{ !!$('Registrar pago').first().json.suscripcionBody }}",
               "rightValue": "",
               "operator": {
@@ -805,7 +805,7 @@
         },
         "options": {}
       },
-      "id": "38cb4e74-0fe3-444b-b74d-dad23c54c4b5",
+      "id": "5d733565-31ba-40c5-b4bd-e6c22e06e31d",
       "name": "¿Suscripción nueva?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2,
@@ -825,7 +825,7 @@
         "jsonBody": "={{ JSON.stringify($('Registrar pago').first().json.suscripcionBody) }}",
         "options": {}
       },
-      "id": "f0153fd8-22b1-4d65-8a9e-df3ce8141d49",
+      "id": "449487d7-2ab5-4fb7-adfa-7603054d464d",
       "name": "Guardar suscripción",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
@@ -845,7 +845,7 @@
       "parameters": {
         "jsCode": "// Reparte un aviso entre las personas del equipo que reciben ese tipo de aviso.\n// Espera en el item: avisoTexto, avisoTipo. Usa la lista \"equipo\" del CONFIG.\nconst C = $('CONFIG + validar').first().json.config;\nconst out = [];\nfor (const it of $input.all()) {\n  const { avisoTexto, avisoTipo } = it.json;\n  if (!avisoTexto) continue;\n  for (const p of (C.equipo || [])) {\n    if (!p.whatsapp || !(p.recibe || []).includes(avisoTipo)) continue;\n    out.push({ json: { to: p.whatsapp, body: String(avisoTexto).slice(0, 1550), config: C } });\n  }\n}\nreturn out;\n"
       },
-      "id": "184758a5-00fa-4d5f-bf67-3d74a2310657",
+      "id": "3da2d3d2-df54-48ec-93e0-8ac9d1361742",
       "name": "Avisos del pago",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -858,7 +858,7 @@
       "parameters": {
         "jsCode": "// Aplica los cambios confirmados: CRM (lista de flujos del cliente) + n8n del cliente (activar/desactivar).\n// Usa this.helpers.httpRequest (disponible en el nodo Code de n8n 1.x).\nconst C = $('CONFIG + validar').first().json.config;\nconst R = $json;\nconst sub = R.sub;\nconst http = (opts) => this.helpers.httpRequest({ json: true, timeout: 15000, ...opts });\n\nlet flujos = [...sub.flujos];\nlet pausados = [...sub.pausados];\nconst resultados = [];\n\nconst central = C.modo_n8n !== 'dedicado';\n// n8n: en modo central se usa el n8n compartido solo para consultar; en modo dedicado, el del cliente (credencial \"n8n\" en el CRM)\nlet n8n = null;\nif (central) {\n  if (C.n8n_central && C.n8n_central.api_key) n8n = { url: String(C.n8n_central.url).replace(/\\/$/, ''), key: C.n8n_central.api_key };\n} else try {\n  const cr = await http({ method: 'GET', url: `${C.crm_url}/api/clients/${encodeURIComponent(sub.ClienteId)}/credentials` });\n  const k = (cr.credentials || {}).n8n || {};\n  if (k.api_key) n8n = { url: String(k.base_url || sub.N8nUrl || '').replace(/\\/$/, ''), key: k.api_key };\n} catch (e) { n8n = null; }\n\nlet workflows = [];\nif (n8n && n8n.url) {\n  try {\n    const r = await http({ method: 'GET', url: `${n8n.url}/api/v1/workflows?limit=250`, headers: { 'X-N8N-API-KEY': n8n.key } });\n    workflows = r.data || [];\n  } catch (e) { workflows = []; n8n.error = String(e.message || e).slice(0, 200); }\n}\n// Busca el workflow por su nombre en n8n (\"02 — Anti No-Show\", \"SERVICIOS-03: ...\") o por el código\nconst buscarWf = (cod) => { const pref = String(((R.catalogo || {})[cod] || {}).n8n || cod).toUpperCase(); return workflows.find(w => { const n = String(w.name || '').toUpperCase(); return n.startsWith(pref) || n.startsWith(cod); }); };\n\nasync function n8nEstado(cod, activar) {\n  if (!n8n) return 'sin_acceso_n8n';\n  const wf = buscarWf(cod);\n  if (!wf) return 'no_instalado';\n  if (!!wf.active === activar) return 'ok';\n  try {\n    await http({ method: 'POST', url: `${n8n.url}/api/v1/workflows/${wf.id}/${activar ? 'activate' : 'deactivate'}`, headers: { 'X-N8N-API-KEY': n8n.key } });\n    return 'ok';\n  } catch (e) { return 'error_n8n: ' + String(e.message || e).slice(0, 120); }\n}\nasync function crm(method, cod) {\n  try {\n    const slug = cod.toLowerCase();\n    if (method === 'POST') await http({ method, url: `${C.crm_url}/api/clients/${encodeURIComponent(sub.ClienteId)}/flows`, body: { flowName: slug } });\n    else await http({ method, url: `${C.crm_url}/api/clients/${encodeURIComponent(sub.ClienteId)}/flows/${slug}` });\n    return 'ok';\n  } catch (e) {\n    const m = String(e.message || e);\n    return /duplic|already|exist/i.test(m) ? 'ok' : 'error_crm: ' + m.slice(0, 120);\n  }\n}\n\nfor (const o of R.ops) {\n  let crmRes = 'n/a', wfRes = 'n/a';\n  if (central) {\n    // Modo central: el cliente \"tiene\" un flujo si está asignado en el CRM. No se toca el estado del workflow compartido.\n    const wf = n8n ? buscarWf(o.flujo) : null;\n    const estadoWf = !n8n ? 'sin_consulta' : !wf ? 'no_instalado' : wf.active ? 'ok' : 'inactivo_global';\n    if (o.op === 'activar' || o.op === 'reanudar') {\n      crmRes = await crm('POST', o.flujo);\n      if (crmRes === 'ok') {\n        if (!flujos.includes(o.flujo)) flujos.push(o.flujo);\n        pausados = pausados.filter(c => c !== o.flujo);\n        if (estadoWf === 'no_instalado') pausados.push(o.flujo);\n      }\n      wfRes = estadoWf;\n    } else if (o.op === 'pausar') {\n      crmRes = await crm('DELETE', o.flujo);\n      if (crmRes === 'ok' && !pausados.includes(o.flujo)) pausados.push(o.flujo);\n    } else if (o.op === 'quitar') {\n      crmRes = await crm('DELETE', o.flujo);\n      if (crmRes === 'ok') { flujos = flujos.filter(c => c !== o.flujo); pausados = pausados.filter(c => c !== o.flujo); }\n    }\n    const estado = crmRes !== 'ok' ? 'requiere_revision'\n      : (o.op === 'activar' || o.op === 'reanudar') && estadoWf === 'no_instalado' ? 'pendiente_instalacion'\n      : (o.op === 'activar' || o.op === 'reanudar') && estadoWf === 'inactivo_global' ? 'requiere_revision'\n      : 'aplicado';\n    resultados.push({ ...o, nombre: (R.catalogo[o.flujo] || {}).nombre || o.flujo, crm: crmRes, n8n: wfRes, estado });\n    continue;\n  }\n  if (o.op === 'activar') {\n    crmRes = await crm('POST', o.flujo);\n    wfRes = await n8nEstado(o.flujo, true);\n    if (crmRes === 'ok' && !flujos.includes(o.flujo)) flujos.push(o.flujo);\n    if (wfRes !== 'ok') { if (!pausados.includes(o.flujo)) pausados.push(o.flujo); }  // queda pausado hasta instalarlo\n  } else if (o.op === 'reanudar') {\n    wfRes = await n8nEstado(o.flujo, true);\n    if (wfRes === 'ok') pausados = pausados.filter(c => c !== o.flujo);\n  } else if (o.op === 'pausar') {\n    wfRes = await n8nEstado(o.flujo, false);\n    if (wfRes === 'ok' || wfRes === 'no_instalado') { if (!pausados.includes(o.flujo)) pausados.push(o.flujo); }\n  } else if (o.op === 'quitar') {\n    wfRes = await n8nEstado(o.flujo, false);\n    crmRes = await crm('DELETE', o.flujo);\n    if (crmRes === 'ok') { flujos = flujos.filter(c => c !== o.flujo); pausados = pausados.filter(c => c !== o.flujo); }\n  }\n  const estado = (crmRes === 'ok' || crmRes === 'n/a') && wfRes === 'ok' ? 'aplicado'\n    : wfRes === 'no_instalado' && o.op === 'activar' ? 'pendiente_instalacion'\n    : wfRes === 'no_instalado' && o.op !== 'reanudar' ? 'aplicado'\n    : 'requiere_revision';\n  resultados.push({ ...o, nombre: (R.catalogo[o.flujo] || {}).nombre || o.flujo, crm: crmRes, n8n: wfRes, estado });\n}\n\nconst ahora = new Date().toISOString();\nconst instalar = resultados.filter(r => r.estado === 'pendiente_instalacion');\nconst revisar = resultados.filter(r => r.estado === 'requiere_revision');\nconst lineas = resultados.map(r => `• ${r.op} ${r.flujo} (${r.nombre}): ${r.estado}`).join('\\n');\nconst avisoTexto = `🔄 Cambio de flujos · ${sub.Empresa || sub.Nombre || sub.ClienteId}\\n${lineas}` +\n  (instalar.length ? `\\n\\n🛠 Instalar en su n8n: ${instalar.map(r => r.flujo).join(', ')}` : '') +\n  (revisar.length ? `\\n\\n⚠️ Revisar a mano: ${revisar.map(r => r.flujo + ' (' + (r.crm !== 'ok' && r.crm !== 'n/a' ? r.crm : r.n8n) + ')').join(', ')}` : '') +\n  (n8n && n8n.error ? `\\nn8n: ${n8n.error}` : '') + (!n8n && !central ? '\\nSin credenciales de n8n del cliente en el CRM.' : '');\n\nreturn [{ json: {\n  resultados,\n  avisoTexto,\n  avisoTipo: instalar.length ? 'instalaciones' : 'cambios',\n  subUpdate: { fields: { Flujos: flujos.join(','), FlujosPausados: pausados.join(',') }, typecast: true },\n  subId: sub.id,\n  cambiosBody: {\n    typecast: true,\n    records: resultados.slice(0, 10).map(r => ({ fields: {\n      Fecha: ahora, ContactoId: sub.ContactoId || '', ClienteId: sub.ClienteId || '', Accion: r.op, Flujo: r.flujo,\n      Resultado: r.estado, Detalle: `CRM: ${r.crm} · n8n: ${r.n8n} · ${R.pendienteId}`, Origen: 'agente',\n    } })),\n  },\n  respuestaAgente: {\n    ok: true, tipo: 'cambios', accionPendiente: null,\n    datos: {\n      aplicados: resultados.filter(r => r.estado === 'aplicado').map(r => ({ accion: r.op, flujo: r.flujo, nombre: r.nombre })),\n      pendientes_instalacion: instalar.map(r => ({ flujo: r.flujo, nombre: r.nombre, nota: 'El equipo lo instala y avisa; suele llevar 1 o 2 días hábiles.' })),\n      en_revision: revisar.map(r => ({ flujo: r.flujo, nombre: r.nombre, nota: 'El equipo lo revisa y avisa.' })),\n    },\n  },\n} }];\n"
       },
-      "id": "43d655c0-eb59-4ef8-9f88-324b2c2a1efe",
+      "id": "39d00808-3ec4-40b1-a906-98faae803949",
       "name": "Aplicar cambios",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -873,7 +873,7 @@
         "responseBody": "={{ JSON.stringify($('Aplicar cambios').first().json.respuestaAgente) }}",
         "options": {}
       },
-      "id": "5ca39589-5e05-4071-9f22-1e3d7ca25388",
+      "id": "ea5a8f5d-0367-4332-8e3a-77035f9380f5",
       "name": "Responder cambios",
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.1,
@@ -893,7 +893,7 @@
         "jsonBody": "={{ JSON.stringify($('Aplicar cambios').first().json.subUpdate) }}",
         "options": {}
       },
-      "id": "98011e16-751f-438f-91d8-0e6b6de7ead5",
+      "id": "bb75c3f9-8c58-4d7d-870c-522580689a51",
       "name": "Actualizar suscripción",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
@@ -920,7 +920,7 @@
         "jsonBody": "={{ JSON.stringify($('Aplicar cambios').first().json.cambiosBody) }}",
         "options": {}
       },
-      "id": "d0223454-eb5e-4f83-a125-f8b3c0be60eb",
+      "id": "685c58cd-c7ec-4166-b0d4-aced35aa625f",
       "name": "Registrar cambios",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
@@ -940,7 +940,7 @@
       "parameters": {
         "jsCode": "// Reparte un aviso entre las personas del equipo que reciben ese tipo de aviso.\n// Espera en el item: avisoTexto, avisoTipo. Usa la lista \"equipo\" del CONFIG.\nconst C = $('CONFIG + validar').first().json.config;\nconst out = [];\nfor (const it of $input.all()) {\n  const { avisoTexto, avisoTipo } = it.json;\n  if (!avisoTexto) continue;\n  for (const p of (C.equipo || [])) {\n    if (!p.whatsapp || !(p.recibe || []).includes(avisoTipo)) continue;\n    out.push({ json: { to: p.whatsapp, body: String(avisoTexto).slice(0, 1550), config: C } });\n  }\n}\nreturn out;\n"
       },
-      "id": "06f62173-c7dd-4c04-9e07-28b28e6acf82",
+      "id": "d2417f87-8f8c-48f5-bb0f-461840b8d816",
       "name": "Avisos de cambios",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -982,7 +982,7 @@
           }
         }
       },
-      "id": "c70122eb-52ca-4be4-ac7e-68a2adff46ab",
+      "id": "4aa3df6c-b3fc-4163-ac1a-51ac38a6dd64",
       "name": "Enviar aviso",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
