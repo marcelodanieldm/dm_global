@@ -39,7 +39,7 @@
     },
     {
       "parameters": {
-        "jsCode": "// =====================================================================\n//  CONFIG — VENTAS-07 Cobranza mensual y caja\n// =====================================================================\nreturn [{ json: { config: {\n  airtable_base: 'appMXBgpLV7mM8RuM',           // <-- REEMPLAZAR\n  zona_horaria: 'America/Argentina/Buenos_Aires',\n  n8n_publico: 'https://n8n.dmglobal.tech',\n  sitio: 'https://dmglobal.tech',\n  dlocal_api: 'https://api-sbx.dlocalgo.com',    // producción: https://api.dlocalgo.com\n  proveedor_por_moneda: { ARS: 'mercadopago', BRL: 'dlocal', USD: 'dlocal' },\n  dias_aviso_previo: 3,          // se genera el link de la mensualidad 3 días antes\n  recordatorios_dias: [0, 3, 10], // días después del vencimiento en que se recuerda\n  dias_morosa: 10,               // desde acá la cuenta pasa a Morosa\n  dias_sugerir_suspension: 20,   // aviso al equipo; la suspensión la decide una persona\n  // Plantillas de WhatsApp aprobadas (Twilio Content), una por idioma: {{1}} nombre, {{2}} monto, {{3}} link\n  plantilla_cobro: { es: 'HXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX', pt: 'HXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX', en: 'HXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX' },\n  plantilla_recordatorio: { es: 'HXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX', pt: 'HXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX', en: 'HXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX' },\n  // Encuesta de satisfacción a los 30 días del alta: {{1}} nombre (respuesta de 0 a 10, la procesa Angie)\n  plantilla_nps: { es: 'HXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX', pt: 'HXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX', en: 'HXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX' },\n  dias_encuesta: 30,\n  equipo: [\n    { nombre: 'Marcelo', whatsapp: 'whatsapp:+5491140382519', recibe: ['caja', 'mora', 'reclamos', 'bajas'] },\n  ],\n  twilio_account_sid: 'ACXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX', // <-- REEMPLAZAR\n  twilio_numero: 'whatsapp:+14155238886',\n} } }];\n"
+        "jsCode": "// =====================================================================\n//  CONFIG — VENTAS-07 Cobranza mensual y caja\n// =====================================================================\nreturn [{ json: { config: {\n  airtable_base: 'appMXBgpLV7mM8RuM',           // <-- REEMPLAZAR\n  zona_horaria: 'America/Argentina/Buenos_Aires',\n  n8n_publico: 'https://n8n.dmglobal.tech',\n  sitio: 'https://dmglobal.tech',\n  dlocal_api: 'https://api-sbx.dlocalgo.com',    // producción: https://api.dlocalgo.com\n  proveedor_por_moneda: { ARS: 'mercadopago', BRL: 'dlocal', USD: 'dlocal' },\n  dias_aviso_previo: 3,          // se genera el link de la mensualidad 3 días antes\n  recordatorios_dias: [0, 3, 10], // días después del vencimiento en que se recuerda\n  dias_morosa: 10,               // desde acá la cuenta pasa a Morosa\n  dias_sugerir_suspension: 20,   // aviso al equipo; la suspensión la decide una persona\n  // Plantillas de WhatsApp aprobadas (Twilio Content), una por idioma: {{1}} nombre, {{2}} monto, {{3}} link\n  plantilla_cobro: { es: 'HXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX', pt: 'HXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX', en: 'HXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX' },\n  plantilla_recordatorio: { es: 'HXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX', pt: 'HXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX', en: 'HXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX' },\n  // Encuesta de satisfacción a los 30 días del alta: {{1}} nombre (respuesta de 0 a 10, la procesa Angie)\n  plantilla_nps: { es: 'HXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX', pt: 'HXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX', en: 'HXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX' },\n  dias_encuesta: 30,\n  equipo: [\n    { nombre: 'Marcelo', whatsapp: 'whatsapp:+5491140382519', recibe: ['caja', 'mora', 'reclamos', 'bajas'] },\n  ],\n  twilio_account_sid: 'ACXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX', // <-- REEMPLAZAR\n  twilio_numero: 'whatsapp:+17372508034',\n} } }];\n"
       },
       "id": "64aa92d5-e6a6-45d6-97f3-ce2c74d4c9ea",
       "name": "CONFIG",
@@ -430,7 +430,7 @@
       ],
       "credentials": {
         "httpHeaderAuth": {
-          "id": "",
+          "id": "JOHd10rbWQtoKofh",
           "name": "Mercado Pago"
         }
       },
@@ -464,7 +464,7 @@
       ],
       "credentials": {
         "httpHeaderAuth": {
-          "id": "",
+          "id": "ujHvv1fng8LC66go",
           "name": "dLocal Go"
         }
       },
@@ -598,7 +598,7 @@
       ],
       "credentials": {
         "httpBasicAuth": {
-          "id": "",
+          "id": "GoayUTA5LOGDHohq",
           "name": "Twilio"
         }
       },
@@ -651,7 +651,7 @@
       ],
       "credentials": {
         "httpBasicAuth": {
-          "id": "",
+          "id": "GoayUTA5LOGDHohq",
           "name": "Twilio"
         }
       },
@@ -704,7 +704,7 @@
       ],
       "credentials": {
         "httpBasicAuth": {
-          "id": "",
+          "id": "GoayUTA5LOGDHohq",
           "name": "Twilio"
         }
       },
@@ -800,7 +800,7 @@
       ],
       "credentials": {
         "httpBasicAuth": {
-          "id": "",
+          "id": "GoayUTA5LOGDHohq",
           "name": "Twilio"
         }
       },

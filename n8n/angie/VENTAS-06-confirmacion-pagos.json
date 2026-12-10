@@ -35,7 +35,7 @@
     },
     {
       "parameters": {
-        "jsCode": "// =====================================================================\n//  CONFIG — VENTAS-06 Confirmación de pagos\n// =====================================================================\nconst CONFIG = {\n  airtable_base: 'appMXBgpLV7mM8RuM',           // <-- REEMPLAZAR\n  crm_url: 'http://179.236.84.75:3000',\n  dlocal_api: 'https://api-sbx.dlocalgo.com',    // producción: https://api.dlocalgo.com\n  zona_horaria: 'America/Argentina/Buenos_Aires',\n  equipo: [\n    { nombre: 'Marcelo', whatsapp: 'whatsapp:+5491140382519', recibe: ['altas', 'pagos', 'instalaciones', 'caja', 'mora'] },\n  ],\n  twilio_account_sid: 'ACXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX', // <-- REEMPLAZAR\n  twilio_numero: 'whatsapp:+14155238886',\n};\n// =====================================================================\n\nconst q = $json.query || {};\nconst b = $json.body || {};\nlet proveedor = null, id = null;\n\nif (q.p === 'mp' || b.type === 'payment' || q.topic === 'payment' || q.type === 'payment') {\n  proveedor = 'mercadopago';\n  id = (b.data && b.data.id) || q['data.id'] || (q.topic === 'payment' ? q.id : null);\n} else if (q.p === 'dlocal' || b.payment_id) {\n  proveedor = 'dlocal';\n  id = b.payment_id || b.id || null;\n}\n\nreturn [{ json: { config: CONFIG, proveedor, id: id ? String(id) : null, ignorar: !proveedor || !id } }];\n"
+        "jsCode": "// =====================================================================\n//  CONFIG — VENTAS-06 Confirmación de pagos\n// =====================================================================\nconst CONFIG = {\n  airtable_base: 'appMXBgpLV7mM8RuM',           // <-- REEMPLAZAR\n  crm_url: 'http://179.236.84.75:3000',\n  dlocal_api: 'https://api-sbx.dlocalgo.com',    // producción: https://api.dlocalgo.com\n  zona_horaria: 'America/Argentina/Buenos_Aires',\n  equipo: [\n    { nombre: 'Marcelo', whatsapp: 'whatsapp:+5491140382519', recibe: ['altas', 'pagos', 'instalaciones', 'caja', 'mora'] },\n  ],\n  twilio_account_sid: 'ACXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX', // <-- REEMPLAZAR\n  twilio_numero: 'whatsapp:+17372508034',\n};\n// =====================================================================\n\nconst q = $json.query || {};\nconst b = $json.body || {};\nlet proveedor = null, id = null;\n\nif (q.p === 'mp' || b.type === 'payment' || q.topic === 'payment' || q.type === 'payment') {\n  proveedor = 'mercadopago';\n  id = (b.data && b.data.id) || q['data.id'] || (q.topic === 'payment' ? q.id : null);\n} else if (q.p === 'dlocal' || b.payment_id) {\n  proveedor = 'dlocal';\n  id = b.payment_id || b.id || null;\n}\n\nreturn [{ json: { config: CONFIG, proveedor, id: id ? String(id) : null, ignorar: !proveedor || !id } }];\n"
       },
       "id": "e29d740a-6451-4513-b142-64248415c46d",
       "name": "CONFIG + identificar",
@@ -159,7 +159,7 @@
       ],
       "credentials": {
         "httpHeaderAuth": {
-          "id": "",
+          "id": "JOHd10rbWQtoKofh",
           "name": "Mercado Pago"
         }
       },
@@ -183,7 +183,7 @@
       ],
       "credentials": {
         "httpHeaderAuth": {
-          "id": "",
+          "id": "ujHvv1fng8LC66go",
           "name": "dLocal Go"
         }
       },
@@ -555,7 +555,7 @@
       ],
       "credentials": {
         "httpBasicAuth": {
-          "id": "",
+          "id": "GoayUTA5LOGDHohq",
           "name": "Twilio"
         }
       },
@@ -630,7 +630,7 @@
       ],
       "credentials": {
         "httpBasicAuth": {
-          "id": "",
+          "id": "GoayUTA5LOGDHohq",
           "name": "Twilio"
         }
       },
