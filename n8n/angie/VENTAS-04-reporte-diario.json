@@ -1,0 +1,247 @@
+{
+  "name": "VENTAS-04 · Reporte diario de ventas",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## VENTAS-04 · Reporte diario\nTodos los días 19:00: pipeline por etapa, leads nuevos, reuniones agendadas y los 5 leads más calientes. Te llega por WhatsApp y por email.",
+        "width": 440,
+        "height": 180,
+        "color": 5
+      },
+      "id": "15db2824-5bd4-469c-a74f-e0a6941f372e",
+      "name": "Nota 0",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -220,
+        -320
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 19 * * *"
+            }
+          ]
+        }
+      },
+      "id": "fde78ed9-11ea-41f9-9f78-cea983ee3302",
+      "name": "Todos los días 19:00",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// =====================================================================\n//  CONFIG — EDITÁ SOLO ESTE BLOQUE POR CLIENTE\n// =====================================================================\nreturn [{\n  json: {\n    config: {\n      empresa: 'DM Global',\n      zona_horaria: 'America/Argentina/Buenos_Aires',\n      aviso_whatsapp: 'whatsapp:+5491100000000',   // <-- tu WhatsApp\n      aviso_email: 'hola@dmglobal.tech',\n      remitente_email: 'hola@dmglobal.tech',\n      twilio_account_sid: 'ACXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX', // <-- REEMPLAZAR\n      twilio_numero: 'whatsapp:+14155238886',\n      airtable_base: 'appXXXXXXXXXXXXXX',   // <-- REEMPLAZAR\n      airtable_tabla: 'Leads',\n      top_calientes: 5,\n    },\n  },\n}];\n"
+      },
+      "id": "cec7ada7-a945-4b4f-b908-2993154dc4f5",
+      "name": "CONFIG",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "url": "=https://api.airtable.com/v0/{{ $json.config.airtable_base }}/{{ encodeURIComponent($json.config.airtable_tabla) }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "pageSize",
+              "value": "100"
+            }
+          ]
+        },
+        "options": {
+          "pagination": {
+            "pagination": {
+              "parameters": {
+                "parameters": [
+                  {
+                    "type": "qs",
+                    "name": "offset",
+                    "value": "={{ $response.body.offset }}"
+                  }
+                ]
+              },
+              "paginationCompleteWhen": "other",
+              "completeExpression": "={{ !$response.body.offset }}",
+              "limitPagesFetched": true,
+              "maxRequests": 20
+            }
+          }
+        }
+      },
+      "id": "9b4ad001-cebb-49d5-a172-61bc2474508b",
+      "name": "Leer leads (todas las páginas)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        440,
+        0
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "",
+          "name": "Airtable Token"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Junta todas las páginas de Airtable y arma el reporte del día.\nconst C = $('CONFIG').first().json.config;\nconst leads = [];\nfor (const it of $input.all()) for (const r of (it.json.records || [])) leads.push({ ...(r.fields || {}), Creado: r.createdTime });\n\nconst hoy = new Date().toLocaleDateString('en-CA', { timeZone: C.zona_horaria }); // AAAA-MM-DD\nconst esHoy = (iso) => iso && new Date(iso).toLocaleDateString('en-CA', { timeZone: C.zona_horaria }) === hoy;\n\nconst ETAPAS = ['Nuevo', 'Contactado', 'Conversando', 'Calificado', 'Propuesta', 'Agendado', 'Ganado', 'Perdido', 'Frio'];\nconst porEtapa = Object.fromEntries(ETAPAS.map(e => [e, 0]));\nfor (const l of leads) porEtapa[l.Etapa || 'Nuevo'] = (porEtapa[l.Etapa || 'Nuevo'] || 0) + 1;\n\nconst nuevosHoy = leads.filter(l => esHoy(l.Creado)).length;\nconst conversacionesHoy = leads.filter(l => esHoy(l.UltimoMensaje)).length;\nconst agendadosHoy = leads.filter(l => l.Etapa === 'Agendado' && esHoy(l.UltimoMensaje)).length;\nconst manuales = leads.filter(l => String(l.Notas || '').includes(`${hoy}: seguimiento manual`)).length;\n\nconst activos = leads.filter(l => !['Ganado', 'Perdido', 'Frio', 'Agendado'].includes(l.Etapa));\nconst calientes = activos.sort((a, b) => (b.Score || 0) - (a.Score || 0)).slice(0, C.top_calientes)\n  .filter(l => (l.Score || 0) > 0);\n\nconst lineasEtapa = ETAPAS.filter(e => porEtapa[e]).map(e => `• ${e}: ${porEtapa[e]}`).join('\\n');\nconst lineasCalientes = calientes.length\n  ? calientes.map((l, i) => `${i + 1}. ${l.Nombre || 'Sin nombre'}${l.Empresa ? ' (' + l.Empresa + ')' : ''} · ${l.Score} pts · ${l.Etapa}\\n   ${l.Resumen || ''}\\n   ${l.Telefono || l.Email || l.ContactoId || ''}`).join('\\n')\n  : 'Sin leads activos con puntaje.';\n\nconst texto = `📊 Ventas ${C.empresa} · ${hoy}\n\nHoy: ${nuevosHoy} leads nuevos · ${conversacionesHoy} conversaciones · ${agendadosHoy} reuniones agendadas${manuales ? ' · ' + manuales + ' seguimientos manuales pendientes' : ''}\n\nPipeline total (${leads.length}):\n${lineasEtapa || '• Sin leads todavía'}\n\n🔥 Más calientes para llamar:\n${lineasCalientes}`;\n\nreturn [{\n  json: {\n    texto,\n    whatsappTexto: texto.slice(0, 1550),\n    sendgridBody: {\n      personalizations: [{ to: [{ email: C.aviso_email }] }],\n      from: { email: C.remitente_email, name: `Agente de ventas ${C.empresa}` },\n      subject: `Reporte de ventas ${hoy}: ${nuevosHoy} nuevos, ${agendadosHoy} agendados`,\n      content: [{ type: 'text/plain', value: texto }],\n    },\n  },\n}];\n"
+      },
+      "id": "3c82e478-edd9-43ea-8005-c8fa4f695a53",
+      "name": "Armar reporte",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        660,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://api.twilio.com/2010-04-01/Accounts/{{ $('CONFIG').first().json.config.twilio_account_sid }}/Messages.json",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBasicAuth",
+        "sendBody": true,
+        "contentType": "form-urlencoded",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "From",
+              "value": "={{ $('CONFIG').first().json.config.twilio_numero }}"
+            },
+            {
+              "name": "To",
+              "value": "={{ $('CONFIG').first().json.config.aviso_whatsapp }}"
+            },
+            {
+              "name": "Body",
+              "value": "={{ $json.whatsappTexto }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "5a7be4d6-7337-4ca5-a103-c813328b9b5b",
+      "name": "Enviar por WhatsApp",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        900,
+        -100
+      ],
+      "credentials": {
+        "httpBasicAuth": {
+          "id": "",
+          "name": "Twilio"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.sendgrid.com/v3/mail/send",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.sendgridBody) }}",
+        "options": {}
+      },
+      "id": "9ea1bce5-8638-4d91-9efb-0c7a07e11024",
+      "name": "Enviar por email",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        900,
+        100
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "",
+          "name": "SendGrid"
+        }
+      },
+      "onError": "continueRegularOutput"
+    }
+  ],
+  "connections": {
+    "Todos los días 19:00": {
+      "main": [
+        [
+          {
+            "node": "CONFIG",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "CONFIG": {
+      "main": [
+        [
+          {
+            "node": "Leer leads (todas las páginas)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Leer leads (todas las páginas)": {
+      "main": [
+        [
+          {
+            "node": "Armar reporte",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Armar reporte": {
+      "main": [
+        [
+          {
+            "node": "Enviar por WhatsApp",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Enviar por email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "America/Argentina/Buenos_Aires",
+    "saveManualExecutions": true
+  },
+  "tags": [],
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "pinData": {}
+}

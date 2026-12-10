@@ -1,0 +1,522 @@
+{
+  "name": "VENTAS-03 · Seguimientos automáticos",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## VENTAS-03 · Seguimientos\nLunes a viernes 11:00. Leads activos con ProximoSeguimiento vencido y menos de 3 seguimientos.\n- Email: seguimiento redactado con IA según la conversación.\n- WhatsApp: plantilla aprobada (fuera de la ventana de 24 h no se puede mandar texto libre).\n- IG/FB/Web sin email: queda como seguimiento manual en Notas.\nAl 3.º seguimiento sin respuesta → Etapa = Frio.\nEditá el CONFIG en *Separar pendientes* y el base ID en *Buscar pendientes*.",
+        "width": 500,
+        "height": 260,
+        "color": 5
+      },
+      "id": "3c041403-8e81-4a1b-8532-8b72c50e76b0",
+      "name": "Nota 0",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -220,
+        -420
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 11 * * 1-5"
+            }
+          ]
+        }
+      },
+      "id": "1ff7f67b-76bf-40be-9404-1fceab0596c7",
+      "name": "Lun a vie 11:00",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "url": "=https://api.airtable.com/v0/appXXXXXXXXXXXXXX/Leads",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "filterByFormula",
+              "value": "=AND({ProximoSeguimiento}!='',IS_BEFORE({ProximoSeguimiento},DATEADD(TODAY(),1,'days')),OR({Etapa}='Contactado',{Etapa}='Conversando',{Etapa}='Calificado',{Etapa}='Propuesta'),{Seguimientos}<3)"
+            },
+            {
+              "name": "maxRecords",
+              "value": "50"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "8d5b17e2-9e6f-4912-b701-39daf1fec3c1",
+      "name": "Buscar pendientes",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        220,
+        0
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "",
+          "name": "Airtable Token"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// =====================================================================\n//  CONFIG — EDITÁ SOLO ESTE BLOQUE POR CLIENTE\n// =====================================================================\nconst CONFIG = {\n  empresa: 'DM Global',\n  remitente_nombre: 'Marcelo de DM Global',\n  remitente_email: 'hola@dmglobal.tech',\n  link_agenda: 'https://cal.com/dmglobal/diagnostico',  // <-- REEMPLAZAR\n  firma: 'Marcelo\\nDM Global · dmglobal.tech',\n  dias_entre_seguimientos: [3, 7],   // después del 1.º y del 2.º seguimiento\n  max_seguimientos: 3,               // al llegar, el lead pasa a \"Frio\"\n  twilio_account_sid: 'ACXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX', // <-- REEMPLAZAR\n  twilio_numero: 'whatsapp:+14155238886',\n  // Content SID por idioma; variable {{1}} nombre\n  plantilla_seguimiento: { es: 'HXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX', pt: 'HXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX', en: 'HXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX' },\n  airtable_base: 'appXXXXXXXXXXXXXX',   // <-- REEMPLAZAR\n  airtable_tabla: 'Leads',\n  ia_url: 'https://api.openai.com/v1/chat/completions',\n  ia_modelo: 'gpt-4.1-mini',\n};\n// =====================================================================\n\nconst IDIOMAS = {\n  es: { nombre: 'español latinoamericano neutro, con \"tú\"', hola: 'Hola', pie: 'Si no quieres recibir más correos, responde \"BAJA\" y no te escribiremos más.', cta: 'una videollamada de diagnóstico gratis de 20 minutos', tu_negocio: 'tu negocio', saludo_wa: 'hola', intro: 'Te escribo porque en DM Global automatizamos con IA la atención, las reservas y los cobros de negocios como' },\n  pt: { nombre: 'português do Brasil, com \"você\"', hola: 'Olá', pie: 'Se não quiser receber mais e-mails, responda \"SAIR\" e não escreveremos mais.', cta: 'uma videochamada de diagnóstico gratuita de 20 minutos', tu_negocio: 'seu negócio', saludo_wa: 'olá', intro: 'Escrevo porque na DM Global automatizamos com IA o atendimento, as reservas e as cobranças de negócios como' },\n  en: { nombre: 'clear, friendly English', hola: 'Hi', pie: 'If you’d rather not receive more emails, reply \"STOP\" and we won’t write again.', cta: 'a free 20-minute discovery call', tu_negocio: 'your business', saludo_wa: 'hi', intro: 'I’m reaching out because at DM Global we use AI to automate customer service, bookings and payments for businesses like' },\n};\nconst idiomaDe = (f) => ['es', 'pt', 'en'].includes(f.Idioma) ? f.Idioma : (String(f.Telefono || '').startsWith('+55') || f.Pais === 'BR' ? 'pt' : 'es');\n\nconst out = [];\nconst ahora = new Date();\nconst sumarDias = (n) => new Date(ahora.getTime() + n * 24 * 3600 * 1000).toISOString().slice(0, 10);\n\nfor (const rec of ($json.records || [])) {\n  const f = rec.fields || {};\n  const idioma = idiomaDe(f);\n  const L = IDIOMAS[idioma];\n  const n = Number(f.Seguimientos || 0) + 1;          // número de este seguimiento\n  const ultimo = n >= CONFIG.max_seguimientos;\n  const proximo = ultimo ? null : sumarDias(CONFIG.dias_entre_seguimientos[n - 1] || 7);\n  const email = String(f.Email || '').trim();\n  const tel = String(f.Telefono || '').replace(/[^\\d+]/g, '');\n\n  let hist = [];\n  try { hist = JSON.parse(f.Historial || '[]'); } catch (e) { hist = []; }\n\n  let canal_envio = 'manual';\n  if (email.includes('@')) canal_envio = 'email';\n  else if (tel && (f.Canal === 'whatsapp' || f.OptInWhatsApp)) canal_envio = 'whatsapp';\n\n  const camposBase = {\n    Seguimientos: n,\n    ProximoSeguimiento: proximo,\n    Etapa: ultimo ? 'Frio' : (f.Etapa || 'Contactado'),\n  };\n\n  const conversacion = hist.slice(-12).map(h => `${h.r === 'u' ? 'Cliente' : CONFIG.empresa}: ${h.t}`).join('\\n');\n\n  const system = `Escribís el seguimiento número ${n} de ${CONFIG.max_seguimientos} a un lead de ${CONFIG.empresa} que no respondió. Escribilo en ${L.nombre}; asunto y cuerpo en ese idioma.\nReglas:\n- Máximo 70 palabras, texto plano, sin emojis.\n- Retomá lo último que se habló (si hay conversación) o el interés que mostró. No repitas el mensaje anterior.\n- Aportá algo nuevo y útil: un ejemplo concreto de su rubro, una pregunta simple o una forma más fácil de avanzar.\n- ${ultimo ? 'Es el último: avisá con amabilidad que no vas a insistir más y dejá la puerta abierta.' : 'Un solo llamado a la acción: ' + L.cta + ' (' + CONFIG.link_agenda + ') o responder el correo.'}\n- No inventes datos, precios ni resultados.\n- Sin saludo final ni firma.\nRespondé SOLO con JSON: {\"asunto\": \"...\", \"cuerpo\": \"...\"}`;\n\n  out.push({\n    json: {\n      recordId: rec.id,\n      canal_envio,\n      email,\n      telefono: tel ? (tel.startsWith('+') ? tel : '+' + tel) : '',\n      nombre: f.Nombre || '',\n      config: CONFIG,\n      historialPrevio: JSON.stringify(hist),\n      camposBase,\n      idioma, L,\n      waContentSid: CONFIG.plantilla_seguimiento[idioma] || CONFIG.plantilla_seguimiento.es,\n      waContentVariables: JSON.stringify({ 1: (f.Nombre || '').split(' ')[0] || L.saludo_wa }),\n      updateWhatsApp: {\n        fields: {\n          ...camposBase,\n          Historial: JSON.stringify([...hist, { r: 'a', t: `[Seguimiento ${n} por plantilla de WhatsApp]`, f: ahora.toISOString() }]),\n        },\n        typecast: true,\n      },\n      updateManual: {\n        fields: {\n          ProximoSeguimiento: null,\n          Notas: `${f.Notas ? f.Notas + '\\n' : ''}${ahora.toISOString().slice(0, 10)}: seguimiento manual pendiente (canal ${f.Canal || '?'} sin email ni WhatsApp habilitado).`,\n        },\n        typecast: true,\n      },\n      iaBody: {\n        model: CONFIG.ia_modelo,\n        temperature: 0.6,\n        response_format: { type: 'json_object' },\n        messages: [\n          { role: 'system', content: system },\n          { role: 'user', content: `Lead: ${JSON.stringify({ nombre: f.Nombre, empresa: f.Empresa, rubro: f.Rubro, necesidad: f.Necesidad, resumen: f.Resumen })}\\n\\nConversación previa:\\n${conversacion || '(sin conversación, solo primer contacto)'}` },\n        ],\n      },\n    },\n  });\n}\n\nreturn out;\n"
+      },
+      "id": "f2d7dadf-1393-43a4-99ed-562ba1286fe3",
+      "name": "Separar pendientes",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        440,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "id": "8328cff2-28db-4926-95b9-786711a4be18",
+                    "leftValue": "={{ $json.canal_envio }}",
+                    "rightValue": "email",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Email"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "id": "680b9f59-8c26-48ba-8b8d-97921547cc29",
+                    "leftValue": "={{ $json.canal_envio }}",
+                    "rightValue": "whatsapp",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "WhatsApp"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "id": "b8d5f311-e35f-403e-9259-f00e96fc17e9",
+                    "leftValue": "={{ $json.canal_envio }}",
+                    "rightValue": "manual",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Manual"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "5d74528d-de6e-4446-b935-a197d0f1ffc1",
+      "name": "Canal de seguimiento",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3,
+      "position": [
+        660,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $json.config.ia_url }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.iaBody) }}",
+        "options": {}
+      },
+      "id": "80a0156f-abfd-4a3e-bf6b-b7f14fa1f7b5",
+      "name": "IA · Redactar seguimiento",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        900,
+        -160
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "",
+          "name": "IA API Key"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 2,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Modo: una vez por cada item. Arma el seguimiento por email y la actualización del lead.\nconst base = $('Separar pendientes').item.json;\nconst C = base.config;\n\nlet r = {};\ntry {\n  const txt = (($json.choices || [])[0] || {}).message?.content || '';\n  r = JSON.parse(String(txt).replace(/^\\s*```(?:json)?\\s*/i, '').replace(/```\\s*$/, '').trim());\n} catch (e) { r = {}; }\n\nconst nombre = (base.nombre || '').split(' ')[0];\nconst L = base.L;\nconst asunto = (r.asunto && String(r.asunto).trim()) || 'DM Global';\nconst cuerpo = (r.cuerpo && String(r.cuerpo).trim()) ||\n  C.link_agenda;\nconst texto = `${L.hola}${nombre ? ' ' + nombre : ''},\\n\\n${cuerpo}\\n\\n${C.firma}\\n\\n${L.pie}`;\n\nlet hist = [];\ntry { hist = JSON.parse(base.historialPrevio || '[]'); } catch (e) { hist = []; }\nconst ahora = new Date().toISOString();\n\nreturn {\n  json: {\n    recordId: base.recordId,\n    sendgridBody: {\n      personalizations: [{ to: [{ email: base.email }] }],\n      from: { email: C.remitente_email, name: C.remitente_nombre },\n      reply_to: { email: C.remitente_email },\n      subject: asunto,\n      content: [{ type: 'text/plain', value: texto }],\n    },\n    update: {\n      fields: {\n        ...base.camposBase,\n        Historial: JSON.stringify([...hist, { r: 'a', t: `[Email seguimiento] ${asunto}\\n${texto}`, f: ahora }]),\n      },\n      typecast: true,\n    },\n  },\n};\n",
+        "mode": "runOnceForEachItem"
+      },
+      "id": "e0f79e7c-6ba5-4e30-8138-e7b1ac194601",
+      "name": "Armar seguimiento email",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1120,
+        -160
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.sendgrid.com/v3/mail/send",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.sendgridBody) }}",
+        "options": {
+          "batching": {
+            "batch": {
+              "batchSize": 5,
+              "batchInterval": 1100
+            }
+          }
+        }
+      },
+      "id": "82b5edd2-a3ac-43f2-b634-2ccb64eb6d76",
+      "name": "Enviar seguimiento (SendGrid)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1340,
+        -160
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "",
+          "name": "SendGrid"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "method": "PATCH",
+        "url": "=https://api.airtable.com/v0/{{ $('Separar pendientes').item.json.config.airtable_base }}/{{ encodeURIComponent($('Separar pendientes').item.json.config.airtable_tabla) }}/{{ $('Separar pendientes').item.json.recordId }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($('Armar seguimiento email').item.json.update) }}",
+        "options": {
+          "batching": {
+            "batch": {
+              "batchSize": 5,
+              "batchInterval": 1100
+            }
+          }
+        }
+      },
+      "id": "c92f2a46-e2a0-4e88-afd4-e4650bcbc78d",
+      "name": "Actualizar lead (email)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1560,
+        -160
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "",
+          "name": "Airtable Token"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://api.twilio.com/2010-04-01/Accounts/{{ $json.config.twilio_account_sid }}/Messages.json",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBasicAuth",
+        "sendBody": true,
+        "contentType": "form-urlencoded",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "From",
+              "value": "={{ $json.config.twilio_numero }}"
+            },
+            {
+              "name": "To",
+              "value": "=whatsapp:{{ $json.telefono }}"
+            },
+            {
+              "name": "ContentSid",
+              "value": "={{ $json.waContentSid }}"
+            },
+            {
+              "name": "ContentVariables",
+              "value": "={{ $json.waContentVariables }}"
+            }
+          ]
+        },
+        "options": {
+          "batching": {
+            "batch": {
+              "batchSize": 1,
+              "batchInterval": 1000
+            }
+          }
+        }
+      },
+      "id": "6f43adf4-c6bd-4b32-97f0-9367bc956b67",
+      "name": "Enviar plantilla seguimiento",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        900,
+        20
+      ],
+      "credentials": {
+        "httpBasicAuth": {
+          "id": "",
+          "name": "Twilio"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "method": "PATCH",
+        "url": "=https://api.airtable.com/v0/{{ $('Separar pendientes').item.json.config.airtable_base }}/{{ encodeURIComponent($('Separar pendientes').item.json.config.airtable_tabla) }}/{{ $('Separar pendientes').item.json.recordId }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($('Separar pendientes').item.json.updateWhatsApp) }}",
+        "options": {
+          "batching": {
+            "batch": {
+              "batchSize": 5,
+              "batchInterval": 1100
+            }
+          }
+        }
+      },
+      "id": "75f02111-abdb-4d1b-911c-2b16bee83fea",
+      "name": "Actualizar lead (WhatsApp)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1120,
+        20
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "",
+          "name": "Airtable Token"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "method": "PATCH",
+        "url": "=https://api.airtable.com/v0/{{ $('Separar pendientes').item.json.config.airtable_base }}/{{ encodeURIComponent($('Separar pendientes').item.json.config.airtable_tabla) }}/{{ $('Separar pendientes').item.json.recordId }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($('Separar pendientes').item.json.updateManual) }}",
+        "options": {
+          "batching": {
+            "batch": {
+              "batchSize": 5,
+              "batchInterval": 1100
+            }
+          }
+        }
+      },
+      "id": "b784cfa0-37eb-4400-866e-9c91089a78a9",
+      "name": "Marcar seguimiento manual",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        900,
+        200
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "",
+          "name": "Airtable Token"
+        }
+      },
+      "onError": "continueRegularOutput"
+    }
+  ],
+  "connections": {
+    "Lun a vie 11:00": {
+      "main": [
+        [
+          {
+            "node": "Buscar pendientes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Buscar pendientes": {
+      "main": [
+        [
+          {
+            "node": "Separar pendientes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Separar pendientes": {
+      "main": [
+        [
+          {
+            "node": "Canal de seguimiento",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Canal de seguimiento": {
+      "main": [
+        [
+          {
+            "node": "IA · Redactar seguimiento",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Enviar plantilla seguimiento",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Marcar seguimiento manual",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IA · Redactar seguimiento": {
+      "main": [
+        [
+          {
+            "node": "Armar seguimiento email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Armar seguimiento email": {
+      "main": [
+        [
+          {
+            "node": "Enviar seguimiento (SendGrid)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Enviar seguimiento (SendGrid)": {
+      "main": [
+        [
+          {
+            "node": "Actualizar lead (email)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Enviar plantilla seguimiento": {
+      "main": [
+        [
+          {
+            "node": "Actualizar lead (WhatsApp)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "America/Argentina/Buenos_Aires",
+    "saveManualExecutions": true
+  },
+  "tags": [],
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "pinData": {}
+}

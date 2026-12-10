@@ -1,0 +1,466 @@
+{
+  "name": "VENTAS-02 · Prospección saliente (email + WhatsApp con opt-in)",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## VENTAS-02 · Prospección\nLunes a viernes 10:00. Toma leads con Etapa=Nuevo y Origen=Prospeccion.\n- Email: correo personalizado con IA (SendGrid).\n- WhatsApp: SOLO con OptInWhatsApp y plantilla aprobada.\nEditá el CONFIG en *Separar prospectos* y el base ID en *Buscar prospectos*.",
+        "width": 480,
+        "height": 220,
+        "color": 5
+      },
+      "id": "994ca844-9b43-4b26-a7f7-52bc54742da3",
+      "name": "Nota 0",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -220,
+        -380
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 10 * * 1-5"
+            }
+          ]
+        }
+      },
+      "id": "1f7a822d-23f4-46e0-9f6b-63c46fe890d8",
+      "name": "Lun a vie 10:00",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "url": "=https://api.airtable.com/v0/appXXXXXXXXXXXXXX/Leads",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "filterByFormula",
+              "value": "=AND({Etapa}='Nuevo',{Origen}='Prospeccion',OR({Email}!='',AND({Telefono}!='',{OptInWhatsApp})))"
+            },
+            {
+              "name": "maxRecords",
+              "value": "50"
+            },
+            {
+              "name": "sort[0][field]",
+              "value": "Score"
+            },
+            {
+              "name": "sort[0][direction]",
+              "value": "desc"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "954543d9-d8b4-47f0-9029-ebf06da946a2",
+      "name": "Buscar prospectos",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        220,
+        0
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "",
+          "name": "Airtable Token"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// =====================================================================\n//  CONFIG — EDITÁ SOLO ESTE BLOQUE POR CLIENTE\n// =====================================================================\nconst CONFIG = {\n  empresa: 'DM Global',\n  remitente_nombre: 'Marcelo de DM Global',\n  remitente_email: 'hola@dmglobal.tech',     // dominio verificado en SendGrid\n  propuesta_valor: 'Automatizamos con n8n e IA las tareas repetitivas de negocios de turismo, gastronomía, servicios profesionales y estudios jurídicos: consultas por WhatsApp, reservas y turnos, confirmaciones, cobros y seguimiento. n8n dedicado por cliente, desde USD 59 por mes.',\n  link_agenda: 'https://cal.com/dmglobal/diagnostico',  // <-- REEMPLAZAR\n  firma: 'Marcelo\\nDM Global · dmglobal.tech',\n  limite_diario: 20,\n  // WhatsApp saliente: SOLO a contactos con OptInWhatsApp y con plantilla aprobada\n  twilio_account_sid: 'ACXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX', // <-- REEMPLAZAR\n  twilio_numero: 'whatsapp:+14155238886',\n  // Content SID por idioma; variables {{1}} nombre, {{2}} empresa del lead\n  plantilla_primer_contacto: { es: 'HXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX', pt: 'HXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX', en: 'HXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX' },\n  airtable_base: 'appXXXXXXXXXXXXXX',   // <-- REEMPLAZAR\n  airtable_tabla: 'Leads',\n  ia_url: 'https://api.openai.com/v1/chat/completions',\n  ia_modelo: 'gpt-4.1-mini',\n};\n// =====================================================================\n\nconst IDIOMAS = {\n  es: { nombre: 'español latinoamericano neutro, con \"tú\"', hola: 'Hola', pie: 'Si no quieres recibir más correos, responde \"BAJA\" y no te escribiremos más.', cta: 'una videollamada de diagnóstico gratis de 20 minutos', tu_negocio: 'tu negocio', saludo_wa: 'hola', intro: 'Te escribo porque en DM Global automatizamos con IA la atención, las reservas y los cobros de negocios como' },\n  pt: { nombre: 'português do Brasil, com \"você\"', hola: 'Olá', pie: 'Se não quiser receber mais e-mails, responda \"SAIR\" e não escreveremos mais.', cta: 'uma videochamada de diagnóstico gratuita de 20 minutos', tu_negocio: 'seu negócio', saludo_wa: 'olá', intro: 'Escrevo porque na DM Global automatizamos com IA o atendimento, as reservas e as cobranças de negócios como' },\n  en: { nombre: 'clear, friendly English', hola: 'Hi', pie: 'If you’d rather not receive more emails, reply \"STOP\" and we won’t write again.', cta: 'a free 20-minute discovery call', tu_negocio: 'your business', saludo_wa: 'hi', intro: 'I’m reaching out because at DM Global we use AI to automate customer service, bookings and payments for businesses like' },\n};\nconst idiomaDe = (f) => ['es', 'pt', 'en'].includes(f.Idioma) ? f.Idioma : (String(f.Telefono || '').startsWith('+55') || f.Pais === 'BR' ? 'pt' : 'es');\n\nconst records = (($json.records) || []).slice(0, CONFIG.limite_diario);\nconst out = [];\n\nfor (const rec of records) {\n  const f = rec.fields || {};\n  const email = String(f.Email || '').trim();\n  const tel = String(f.Telefono || '').replace(/[^\\d+]/g, '');\n  let canal_envio = null;\n  if (email.includes('@')) canal_envio = 'email';\n  else if (tel && f.OptInWhatsApp) canal_envio = 'whatsapp';\n  if (!canal_envio) continue;\n\n  const idioma = idiomaDe(f);\n  const L = IDIOMAS[idioma];\n  const lead = {\n    nombre: f.Nombre || '', empresa: f.Empresa || '', rubro: f.Rubro || '',\n    ciudad: f.Ciudad || '', notas: f.Notas || '',\n  };\n\n  const system = `Escribís el primer correo comercial de ${CONFIG.empresa} a un prospecto. Escribilo en ${L.nombre}, tono de persona a persona. Asunto y cuerpo en ese idioma.\nQué ofrecemos: ${CONFIG.propuesta_valor}\nReglas:\n- Máximo 90 palabras en el cuerpo. Texto plano, sin viñetas ni emojis.\n- Abrí con algo específico de su rubro o empresa (usá solo los datos que te paso; no inventes hechos sobre la empresa).\n- Nombrá un problema típico de su rubro y cómo lo resolvemos en una oración.\n- Un solo llamado a la acción: ${L.cta}. Invitá a responder el correo o a agendar en ${CONFIG.link_agenda}.\n- Sin promesas de resultados garantizados ni cifras inventadas.\n- Asunto de menos de 7 palabras, sin mayúsculas sostenidas ni signos de exclamación.\n- No incluyas firma ni saludo final con nombre; se agregan después.\nRespondé SOLO con JSON: {\"asunto\": \"...\", \"cuerpo\": \"...\"}`;\n\n  const ahora = new Date();\n  const en3dias = new Date(ahora.getTime() + 3 * 24 * 3600 * 1000).toISOString().slice(0, 10);\n  let hist = [];\n  try { hist = JSON.parse(f.Historial || '[]'); } catch (e) { hist = []; }\n  const textoWA = `[Plantilla de primer contacto por WhatsApp enviada a ${lead.nombre || 'el contacto'}]`;\n\n  out.push({\n    json: {\n      recordId: rec.id,\n      idioma, L,\n      waContentSid: CONFIG.plantilla_primer_contacto[idioma] || CONFIG.plantilla_primer_contacto.es,\n      // usado por la rama WhatsApp (plantilla aprobada, sin IA)\n      waContentVariables: JSON.stringify({ 1: lead.nombre || L.saludo_wa, 2: lead.empresa || L.tu_negocio }),\n      updateWhatsApp: {\n        fields: {\n          Etapa: 'Contactado',\n          UltimoMensaje: ahora.toISOString(),\n          ProximoSeguimiento: en3dias,\n          Seguimientos: 0,\n          Historial: JSON.stringify([...hist, { r: 'a', t: textoWA, f: ahora.toISOString() }]),\n        },\n        typecast: true,\n      },\n      canal_envio,\n      email,\n      telefono: tel.startsWith('+') ? tel : '+' + tel,\n      lead,\n      historialPrevio: f.Historial || '[]',\n      config: CONFIG,\n      iaBody: {\n        model: CONFIG.ia_modelo,\n        temperature: 0.7,\n        response_format: { type: 'json_object' },\n        messages: [\n          { role: 'system', content: system },\n          { role: 'user', content: `Datos del prospecto:\\n${JSON.stringify(lead, null, 2)}` },\n        ],\n      },\n    },\n  });\n}\n\nreturn out;\n"
+      },
+      "id": "e851de7c-ec73-4ab9-a169-f8cc65004c4c",
+      "name": "Separar prospectos",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        440,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "id": "5f8a9a73-8872-4be5-afa4-f5895af190de",
+                    "leftValue": "={{ $json.canal_envio }}",
+                    "rightValue": "email",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Email"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "id": "8dcd2096-6926-4581-b214-2f81682b3724",
+                    "leftValue": "={{ $json.canal_envio }}",
+                    "rightValue": "whatsapp",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "WhatsApp"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "88d073f4-d140-4111-b5f8-533b196a5788",
+      "name": "Canal de envío",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3,
+      "position": [
+        660,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $json.config.ia_url }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.iaBody) }}",
+        "options": {}
+      },
+      "id": "2bb7c895-848f-41b1-be5f-37357c7a9b02",
+      "name": "IA · Redactar correo",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        900,
+        -120
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "",
+          "name": "IA API Key"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 2,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Modo: una vez por cada item. Arma el correo de SendGrid y la actualización del lead.\nconst base = $('Separar prospectos').item.json;\nconst C = base.config;\n\nlet r = {};\ntry {\n  const txt = (($json.choices || [])[0] || {}).message?.content || '';\n  r = JSON.parse(String(txt).replace(/^\\s*```(?:json)?\\s*/i, '').replace(/```\\s*$/, '').trim());\n} catch (e) { r = {}; }\n\nconst nombre = (base.lead.nombre || '').split(' ')[0];\nconst L = base.L;\nconst asunto = (r.asunto && String(r.asunto).trim()) || `DM Global · ${base.lead.empresa || L.tu_negocio}`;\nconst cuerpoIA = (r.cuerpo && String(r.cuerpo).trim()) ||\n  `${L.intro} ${base.lead.empresa || L.tu_negocio}.\\n\\n${C.link_agenda}`;\n\nconst texto = `${L.hola}${nombre ? ' ' + nombre : ''},\\n\\n${cuerpoIA}\\n\\n${C.firma}\\n\\n${L.pie}`;\n\nlet hist = [];\ntry { hist = JSON.parse(base.historialPrevio || '[]'); } catch (e) { hist = []; }\nconst ahora = new Date();\nconst en3dias = new Date(ahora.getTime() + 3 * 24 * 3600 * 1000).toISOString().slice(0, 10);\n\nreturn {\n  json: {\n    recordId: base.recordId,\n    sendgridBody: {\n      personalizations: [{ to: [{ email: base.email, name: base.lead.nombre || undefined }] }],\n      from: { email: C.remitente_email, name: C.remitente_nombre },\n      reply_to: { email: C.remitente_email },\n      subject: asunto,\n      content: [{ type: 'text/plain', value: texto }],\n    },\n    update: {\n      fields: {\n        Etapa: 'Contactado',\n        UltimoMensaje: ahora.toISOString(),\n        ProximoSeguimiento: en3dias,\n        Seguimientos: 0,\n        Historial: JSON.stringify([...hist, { r: 'a', t: `[Email] ${asunto}\\n${texto}`, f: ahora.toISOString() }]),\n      },\n      typecast: true,\n    },\n  },\n};\n",
+        "mode": "runOnceForEachItem"
+      },
+      "id": "ac0f7f30-a5bd-49eb-bbb3-1b84aa2cfd4c",
+      "name": "Armar correo",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1120,
+        -120
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.sendgrid.com/v3/mail/send",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.sendgridBody) }}",
+        "options": {
+          "batching": {
+            "batch": {
+              "batchSize": 5,
+              "batchInterval": 1100
+            }
+          }
+        }
+      },
+      "id": "02f8a41b-cd8e-4900-95b4-adeb2a04287a",
+      "name": "Enviar email (SendGrid)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1340,
+        -120
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "",
+          "name": "SendGrid"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "method": "PATCH",
+        "url": "=https://api.airtable.com/v0/{{ $('Separar prospectos').item.json.config.airtable_base }}/{{ encodeURIComponent($('Separar prospectos').item.json.config.airtable_tabla) }}/{{ $('Armar correo').item.json.recordId }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($('Armar correo').item.json.update) }}",
+        "options": {
+          "batching": {
+            "batch": {
+              "batchSize": 5,
+              "batchInterval": 1100
+            }
+          }
+        }
+      },
+      "id": "518fb43d-13de-425c-8731-441d041fdd0b",
+      "name": "Marcar contactado (email)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1560,
+        -120
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "",
+          "name": "Airtable Token"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://api.twilio.com/2010-04-01/Accounts/{{ $json.config.twilio_account_sid }}/Messages.json",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBasicAuth",
+        "sendBody": true,
+        "contentType": "form-urlencoded",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "From",
+              "value": "={{ $json.config.twilio_numero }}"
+            },
+            {
+              "name": "To",
+              "value": "=whatsapp:{{ $json.telefono }}"
+            },
+            {
+              "name": "ContentSid",
+              "value": "={{ $json.waContentSid }}"
+            },
+            {
+              "name": "ContentVariables",
+              "value": "={{ $json.waContentVariables }}"
+            }
+          ]
+        },
+        "options": {
+          "batching": {
+            "batch": {
+              "batchSize": 1,
+              "batchInterval": 1000
+            }
+          }
+        }
+      },
+      "id": "22f48f0d-d8d6-4628-ac6b-d9e36a2cd507",
+      "name": "Enviar plantilla WhatsApp",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        900,
+        120
+      ],
+      "credentials": {
+        "httpBasicAuth": {
+          "id": "",
+          "name": "Twilio"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "method": "PATCH",
+        "url": "=https://api.airtable.com/v0/{{ $('Separar prospectos').item.json.config.airtable_base }}/{{ encodeURIComponent($('Separar prospectos').item.json.config.airtable_tabla) }}/{{ $('Separar prospectos').item.json.recordId }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($('Separar prospectos').item.json.updateWhatsApp) }}",
+        "options": {
+          "batching": {
+            "batch": {
+              "batchSize": 5,
+              "batchInterval": 1100
+            }
+          }
+        }
+      },
+      "id": "8fbada9d-80f2-496c-94b0-03d50cd0d324",
+      "name": "Marcar contactado (WhatsApp)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1120,
+        120
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "",
+          "name": "Airtable Token"
+        }
+      },
+      "onError": "continueRegularOutput"
+    }
+  ],
+  "connections": {
+    "Lun a vie 10:00": {
+      "main": [
+        [
+          {
+            "node": "Buscar prospectos",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Buscar prospectos": {
+      "main": [
+        [
+          {
+            "node": "Separar prospectos",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Separar prospectos": {
+      "main": [
+        [
+          {
+            "node": "Canal de envío",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Canal de envío": {
+      "main": [
+        [
+          {
+            "node": "IA · Redactar correo",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Enviar plantilla WhatsApp",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IA · Redactar correo": {
+      "main": [
+        [
+          {
+            "node": "Armar correo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Armar correo": {
+      "main": [
+        [
+          {
+            "node": "Enviar email (SendGrid)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Enviar email (SendGrid)": {
+      "main": [
+        [
+          {
+            "node": "Marcar contactado (email)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Enviar plantilla WhatsApp": {
+      "main": [
+        [
+          {
+            "node": "Marcar contactado (WhatsApp)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "America/Argentina/Buenos_Aires",
+    "saveManualExecutions": true
+  },
+  "tags": [],
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "pinData": {}
+}
