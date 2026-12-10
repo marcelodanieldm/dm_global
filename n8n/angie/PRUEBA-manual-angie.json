@@ -1,0 +1,119 @@
+{
+  "name": "PRUEBA · Hablar con Angie (ejecutar a mano)",
+  "nodes": [
+    {
+      "id": "a93ea807-c32a-48fe-a202-cf15c89a7647",
+      "name": "Ejecutar prueba",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "de9e9d5d-5718-4a8c-a4cb-fc7746c9ea57",
+      "name": "Mensaje de prueba",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        220,
+        0
+      ],
+      "parameters": {
+        "mode": "manual",
+        "assignments": {
+          "assignments": [
+            {
+              "id": "4a13b5bb-178b-43fd-8c38-c0240e1ca4d2",
+              "name": "mensaje",
+              "value": "Hola, tengo un hotel boutique en Bariloche. ¿Qué me pueden automatizar y cuánto cuesta?",
+              "type": "string"
+            },
+            {
+              "id": "5bcc6cd9-5b96-48bf-9d39-195aa8bb100a",
+              "name": "sesion",
+              "value": "prueba-marcelo-1",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "e844a99c-6106-4339-b1ed-0332622cb81a",
+      "name": "Enviar a Angie",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        440,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://n8n.dmglobal.tech/webhook/ventas-agente",
+        "sendBody": true,
+        "contentType": "form-urlencoded",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "canal",
+              "value": "web"
+            },
+            {
+              "name": "sessionId",
+              "value": "={{ $json.sesion }}"
+            },
+            {
+              "name": "mensaje",
+              "value": "={{ $json.mensaje }}"
+            },
+            {
+              "name": "idioma",
+              "value": "es"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 90000,
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          }
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Ejecutar prueba": {
+      "main": [
+        [
+          {
+            "node": "Mensaje de prueba",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mensaje de prueba": {
+      "main": [
+        [
+          {
+            "node": "Enviar a Angie",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {}
+}
