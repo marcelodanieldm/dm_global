@@ -1,0 +1,224 @@
+{
+ "nodes": [
+  {
+   "parameters": {
+    "jsCode": "// =====================================================================\n//  CONFIG — EDITÁ SOLO ESTE BLOQUE (VENTAS-01 v2)\n//  Los precios NO van acá: viven en VENTAS-05 y el agente los pide con la herramienta \"cotizar\".\n// =====================================================================\nconst CONFIG = {\n  cliente_id: 'dmglobal',\n  empresa: 'DM Global',\n  agente_nombre: 'Angie',\n  horario_humano: 'lunes a viernes de 9 a 18 (hora de Argentina)',\n  persona_derivacion: 'una persona del equipo de DM Global',\n\n  oferta: `DM Global (Humanos + Tecnología) ofrece cuatro líneas de servicio y en todas el primer paso es un diagnóstico gratuito de 30 minutos por videollamada. (1) RECURSOS HUMANOS: selección de perfiles IT (desarrollo, QA y testing, datos, infraestructura y cloud, producto y gestión de proyectos; también perfiles digitales y ejecutivos) y capacitación de equipos en soft skills. (2) CURSOS DE SOFT SKILLS: Comunicación efectiva, Liderazgo organizacional, y Diseño y gestión de emprendimientos tecnológicos; se dictan virtuales en el campus Moodle (campus.dmglobal.tech), en vivo por videollamada o in-company para equipos. (3) AUTOMATIZACIÓN DE FLUJOS con n8n e IA para hotelería, turismo, transportes, excursiones y estudios de abogados (detalle abajo). (4) SERVICIOS A MEDIDA: automatizaciones, desarrollo de software, QA y campus Moodle diseñados para cada empresa. CÓMO ASESORAR: entendé qué necesita, recomendá la línea y la solución concreta que le sirve (con un ejemplo de su caso) y cerrá SIEMPRE con el llamado a la acción: agendar el diagnóstico gratuito de 30 minutos. Para eso pedile días y horarios que le queden bien, su zona horaria y su email, y decile que el equipo le confirma la videollamada por email desde hola@dmglobal.tech en hasta 1 día hábil. Cuando te dé días u horarios, marcá la etapa Agendado. PRECIOS: solo la automatización con flujos listos tiene precios por plan (herramienta cotizar). RRHH, cursos y servicios a medida no tienen precio publicado: nunca des montos ni rangos; explicá alcance y beneficios y aclará que el equipo los cotiza por escrito después del diagnóstico. DETALLE DE AUTOMATIZACIÓN: DM Global automatiza procesos de negocios con n8n e inteligencia artificial, con un n8n dedicado para cada cliente.\nTenemos 94 flujos listos en tres líneas:\n- Turismo (45): hoteles, excursiones, gastronomía y transporte.\n- Servicios profesionales (45): consultorios, estética, barberías, psicología, gimnasios, spa, consultoría, educación. Turnos, recordatorios, cobros, marketing y reportes.\n- DM Legal (4): asistente por WhatsApp para abogados (cédulas, plazos, vencimientos, brief de audiencias).\nSe contrata por plan (Inicio, Negocio, Pro o Total) según la cantidad de flujos activos, con implementación única y mensualidad que incluye el n8n dedicado, el agente con IA, soporte y actualizaciones. DM Legal tiene planes propios (Individual y Estudio). Sin permanencia y con 30 días de garantía.`,\n\n  cliente_ideal: 'Empresas de Latinoamérica y Brasil que necesitan contratar perfiles IT, capacitar a sus equipos en soft skills o automatizar procesos (hotelería, turismo, transportes, excursiones, estudios jurídicos y servicios a medida).',\n\n  preguntas_calificacion: [\n    'Rubro y tamaño del negocio',\n    'Qué tarea o problema le consume más tiempo o le hace perder ventas',\n    'Qué herramientas usa hoy (WhatsApp, planillas, sistema de reservas, etc.)',\n    'País (define la moneda: Argentina en pesos, Brasil en reales, resto en dólares)',\n    'Urgencia y quién decide',\n    'Nombre, empresa y email',\n  ],\n\n  objeciones: `- \"Es caro\": compará con el costo de una persona respondiendo mensajes o de las ventas que se pierden; mencioná la promo de lanzamiento si la cotización la trae.\n- \"No sé si me sirve\": proponé arrancar con el plan Inicio y los flujos esenciales de su rubro.\n- \"No soy técnico\": nosotros instalamos y capacitamos; el cliente usa WhatsApp o su planilla.\n- \"Ya uso otra herramienta\": n8n se conecta con lo que ya usa.\n- \"Lo pienso\": preguntá qué le falta para decidir y ofrecé una llamada.`,\n\n  link_agenda: 'el diagnóstico gratuito de 30 minutos por videollamada (pedile días, horarios y zona horaria; el equipo le confirma por email desde hola@dmglobal.tech en hasta 1 día hábil)',   // <-- REEMPLAZAR\n  link_info: 'https://dmglobal.tech/brochure-automation',\n\n  score_aviso: 70,\n  max_turnos_historial: 20,\n\n  // ---- Integraciones ----\n  airtable_base: 'appMXBgpLV7mM8RuM',   // <-- REEMPLAZAR\n  ia_url: 'https://api.openai.com/v1/chat/completions',\n  ia_modelo: 'gpt-6-luna',            // <-- modelo vigente de tu proveedor\n  herramientas_url: 'https://n8n.dmglobal.tech/webhook/ventas-herramientas',\n  twilio_account_sid: 'ACXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX', // <-- REEMPLAZAR\n  twilio_numero: 'whatsapp:+17372508034',\n  meta_graph_version: 'v21.0',\n  // Límite de mensajes por visitante (protege el saldo de OpenAI)\n  limite: { por_ventana: 20, ventana_minutos: 10, por_dia: 80 },\n  // Personas que reciben derivaciones y leads calientes (Angie es la agente, no va acá)\n  equipo: [\n    { nombre: 'Marcelo', whatsapp: 'whatsapp:+5491140382519', email: 'hola@dmglobal.tech', recibe: ['derivaciones', 'calientes', 'diagnostico'] },\n  ],\n};\n// =====================================================================\n\nconst sha256 = (m) => { const K = [], H = []; let p = 2; const f = (x) => (x - Math.floor(x)) * 4294967296 | 0;\n  for (let c = 0; c < 64; p++) { let q = true; for (let d = 2; d * d <= p; d++) if (p % d === 0) { q = false; break; } if (q) { if (c < 8) H[c] = f(Math.pow(p, 1 / 2)); K[c++] = f(Math.pow(p, 1 / 3)); } }\n  const b = unescape(encodeURIComponent(String(m))); const w = []; const l = b.length * 8;\n  for (let i = 0; i < b.length; i++) w[i >> 2] |= b.charCodeAt(i) << ((3 - i % 4) * 8);\n  w[l >> 5] |= 0x80 << (24 - l % 32); w[((l + 64 >> 9) << 4) + 15] = l;\n  const r = (x, n) => (x >>> n) | (x << (32 - n));\n  for (let j = 0; j < w.length; j += 16) { const W = []; for (let k = 0; k < 16; k++) W[k] = w[j + k] | 0; let [a, bb, c, d, e, ff, g, hh] = H;\n    for (let i = 0; i < 64; i++) { if (i >= 16) { const x = W[i - 15], y = W[i - 2]; W[i] = (W[i - 16] + (r(x, 7) ^ r(x, 18) ^ (x >>> 3)) + W[i - 7] + (r(y, 17) ^ r(y, 19) ^ (y >>> 10))) | 0; }\n      const t1 = (hh + (r(e, 6) ^ r(e, 11) ^ r(e, 25)) + ((e & ff) ^ (~e & g)) + K[i] + (W[i] | 0)) | 0;\n      const t2 = ((r(a, 2) ^ r(a, 13) ^ r(a, 22)) + ((a & bb) ^ (a & c) ^ (bb & c))) | 0;\n      hh = g; g = ff; ff = e; e = (d + t1) | 0; d = c; c = bb; bb = a; a = (t1 + t2) | 0; }\n    H[0] = (H[0] + a) | 0; H[1] = (H[1] + bb) | 0; H[2] = (H[2] + c) | 0; H[3] = (H[3] + d) | 0; H[4] = (H[4] + e) | 0; H[5] = (H[5] + ff) | 0; H[6] = (H[6] + g) | 0; H[7] = (H[7] + hh) | 0; }\n  return H.map((x) => (x >>> 0).toString(16).padStart(8, '0')).join(''); };\n// Clave interna de VENTAS-08 (emails): solo se guarda su huella SHA-256, no la clave.\nconst EMAIL_CLAVE_SHA256 = 'eaa7df6adb9174dec2dad4cc0d6e738973f09b3433ab15f424bc57ee5e0462cf';\nconst body = $json.body || {};\nconst out = { ignorar: false, config: CONFIG, nombre: '', email: '', telefono: '', pais: '', idioma: '' };\n\nif (body.AccountSid && body.From) {\n  out.canal = 'whatsapp';\n  out.contacto = String(body.From);\n  out.telefono = out.contacto.replace('whatsapp:', '');\n  out.nombre = body.ProfileName || '';\n  out.mensaje = String(body.Body || '').trim();\n  if (!out.mensaje && Number(body.NumMedia || 0) > 0) out.mensaje = '[El cliente envió un audio, imagen o archivo que no puedo ver]';\n} else if (body.object === 'instagram' || body.object === 'page') {\n  const ev = body.entry && body.entry[0] && body.entry[0].messaging && body.entry[0].messaging[0];\n  if (!ev || !ev.message || ev.message.is_echo || !ev.message.text) out.ignorar = true;\n  else {\n    out.canal = body.object === 'instagram' ? 'instagram' : 'facebook';\n    out.contacto = String(ev.sender.id);\n    out.mensaje = String(ev.message.text).trim();\n  }\n} else if (body.canal === 'email' && sha256(body.secreto || '') === EMAIL_CLAVE_SHA256 && body.email) {   out.canal = 'email';   out.contacto = String(body.email).toLowerCase().slice(0, 120);   out.email = out.contacto;   out.nombre = String(body.nombre || '').slice(0, 80);   out.mensaje = String(body.mensaje || '').slice(0, 2000).trim();   if (out.mensaje && body.asunto) out.mensaje = 'Asunto: ' + String(body.asunto).slice(0, 150) + ' | ' + out.mensaje; } else if (body.canal === 'web' && body.sessionId) {\n  out.canal = 'web';\n  out.contacto = String(body.sessionId).replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 64);\n  out.mensaje = String(body.mensaje || '').slice(0, 2000).trim();\n  out.nombre = String(body.nombre || '').slice(0, 80);\n  out.email = String(body.email || '').slice(0, 120);\n  out.idioma = ['es', 'pt', 'en'].includes(body.idioma) ? body.idioma : '';\n} else {\n  out.ignorar = true;\n}\nif (!out.ignorar && !out.mensaje) out.ignorar = true;\n\nif (!out.ignorar) {\n  if (out.telefono.startsWith('+55')) { out.pais = 'BR'; out.idioma = out.idioma || 'pt'; }\n  else if (out.telefono.startsWith('+54')) { out.pais = 'AR'; out.idioma = out.idioma || 'es'; }\n  else if (/^\\+(44|61|353|64)/.test(out.telefono)) out.idioma = out.idioma || 'en';\n  const id = out.canal === 'whatsapp' ? out.telefono : out.contacto;\n  out.contactoId = `${out.canal}:${id}`;\n  const esc = (s) => String(s).replace(/\\\\/g, '').replace(/'/g, \"\\\\'\");\n  out.formulaLead = `{ContactoId}='${esc(out.contactoId)}'`;\n  out.formulaSuscripcion = out.telefono ? `{Telefono}='${esc(out.telefono)}'` : 'FALSE()';\n  // ---- Límite de mensajes por visitante (y por IP en la web) ----\n  out.limitado = false;\n  try {\n    const L = CONFIG.limite || {};\n    const sd = $getWorkflowStaticData('global');\n    const ahora = Date.now();\n    const dia = new Date(ahora - 3 * 3600e3).toISOString().slice(0, 10); // día en hora de Argentina\n    const ventana = (L.ventana_minutos || 10) * 60e3;\n    if (!sd.rl || sd.rl.dia !== dia) sd.rl = { dia, c: {} };\n    const h = $json.headers || {};\n    const ip = String(h['x-real-ip'] || String(h['x-forwarded-for'] || '').split(',')[0] || '').trim();\n    const claves = [out.contactoId];\n    if (out.canal === 'web' && ip) claves.push('ip:' + ip);\n    for (const k of claves) {\n      const r = sd.rl.c[k] || { d: 0, t: [] };\n      r.t = r.t.filter((x) => ahora - x < ventana);\n      const factorIp = k.startsWith('ip:') ? 3 : 1; // una IP puede ser una oficina con varias personas\n      if (r.t.length >= (L.por_ventana || 20) * factorIp || r.d >= (L.por_dia || 80) * factorIp) out.limitado = true;\n      r.t.push(ahora); r.d += 1;\n      sd.rl.c[k] = r;\n    }\n    const n = Object.keys(sd.rl.c).length;\n    if (n > 5000) sd.rl = { dia, c: {} }; // evita que crezca sin control\n  } catch (e) { /* si falla el contador, Angie sigue respondiendo */ }\n  if (out.limitado) {\n    const msgs = {\n      es: `Recibí muchos mensajes seguidos y necesito una pausa. Escribime de nuevo en unos minutos, o si preferís hablar con una persona, pedí acá el diagnóstico gratuito y te contactamos por email.`,\n      pt: `Recebi muitas mensagens seguidas e preciso de uma pausa. Escreva de novo em alguns minutos ou, se preferir falar com uma pessoa, peça aqui o diagnóstico gratuito e entraremos em contato por email.`,\n      en: `I've received a lot of messages in a row and need a short pause. Please write again in a few minutes, or ask here for the free assessment and we'll contact you by email.`,\n    };\n    out.mensajeLimite = msgs[out.idioma] || msgs.es;\n    const xml = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');\n    out.twimlLimite = `<?xml version=\"1.0\" encoding=\"UTF-8\"?><Response><Message>${xml(out.mensajeLimite)}</Message></Response>`;\n  }\n}\nreturn [{ json: out }];\n"
+   },
+   "id": "05906f1a-4011-434d-a214-3e200912f332",
+   "name": "Normalizar + CONFIG",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    1136,
+    1104
+   ]
+  },
+  {
+   "parameters": {
+    "conditions": {
+     "options": {
+      "caseSensitive": true,
+      "leftValue": "",
+      "typeValidation": "loose"
+     },
+     "conditions": [
+      {
+       "id": "e346f36e-3b04-4167-ab16-6111d75facbf",
+       "leftValue": "={{ $json.limitado }}",
+       "rightValue": "",
+       "operator": {
+        "type": "boolean",
+        "operation": "true",
+        "singleValue": true
+       }
+      }
+     ],
+     "combinator": "and"
+    },
+    "options": {}
+   },
+   "id": "9634cecb-ed95-4237-a295-89cc0d772366",
+   "name": "¿Superó el límite?",
+   "type": "n8n-nodes-base.if",
+   "typeVersion": 2,
+   "position": [
+    1580,
+    1124
+   ]
+  },
+  {
+   "parameters": {
+    "rules": {
+     "values": [
+      {
+       "conditions": {
+        "options": {
+         "caseSensitive": true,
+         "leftValue": "",
+         "typeValidation": "strict"
+        },
+        "conditions": [
+         {
+          "id": "4e5f03fe-57bf-4200-88fc-41288c174ce7",
+          "leftValue": "={{ $json.canal === 'email' ? 'web' : $json.canal }}",
+          "rightValue": "whatsapp",
+          "operator": {
+           "type": "string",
+           "operation": "equals"
+          }
+         }
+        ],
+        "combinator": "and"
+       },
+       "renameOutput": true,
+       "outputKey": "WhatsApp"
+      },
+      {
+       "conditions": {
+        "options": {
+         "caseSensitive": true,
+         "leftValue": "",
+         "typeValidation": "strict"
+        },
+        "conditions": [
+         {
+          "id": "dfec60c3-b724-4b10-ad9f-427d8bc08d17",
+          "leftValue": "={{ $json.canal === 'email' ? 'web' : $json.canal }}",
+          "rightValue": "web",
+          "operator": {
+           "type": "string",
+           "operation": "equals"
+          }
+         }
+        ],
+        "combinator": "and"
+       },
+       "renameOutput": true,
+       "outputKey": "Web"
+      }
+     ]
+    },
+    "options": {
+     "fallbackOutput": "extra"
+    }
+   },
+   "id": "aaaff87f-efc5-4412-ad35-094632fe1ce9",
+   "name": "Canal (límite)",
+   "type": "n8n-nodes-base.switch",
+   "typeVersion": 3,
+   "position": [
+    1800,
+    764
+   ]
+  },
+  {
+   "parameters": {
+    "respondWith": "text",
+    "responseBody": "={{ $json.twimlLimite }}",
+    "options": {
+     "responseHeaders": {
+      "entries": [
+       {
+        "name": "Content-Type",
+        "value": "text/xml"
+       }
+      ]
+     }
+    }
+   },
+   "id": "95bf9788-edff-4f92-a8e2-b8954eb98644",
+   "name": "Avisar límite WhatsApp",
+   "type": "n8n-nodes-base.respondToWebhook",
+   "typeVersion": 1.1,
+   "position": [
+    2020,
+    664
+   ]
+  },
+  {
+   "parameters": {
+    "respondWith": "json",
+    "responseBody": "={{ JSON.stringify({ reply: $json.mensajeLimite }) }}",
+    "options": {
+     "responseHeaders": {
+      "entries": [
+       {
+        "name": "Access-Control-Allow-Origin",
+        "value": "*"
+       }
+      ]
+     }
+    }
+   },
+   "id": "09e6251f-11a5-4dd8-8e13-aea2c4193dda",
+   "name": "Avisar límite web",
+   "type": "n8n-nodes-base.respondToWebhook",
+   "typeVersion": 1.1,
+   "position": [
+    2020,
+    784
+   ]
+  },
+  {
+   "parameters": {
+    "respondWith": "text",
+    "responseBody": "OK",
+    "options": {}
+   },
+   "id": "9d990671-6390-471e-a8e2-84859b6417c3",
+   "name": "Responder OK (límite)",
+   "type": "n8n-nodes-base.respondToWebhook",
+   "typeVersion": 1.1,
+   "position": [
+    2020,
+    904
+   ]
+  }
+ ],
+ "connections": {
+  "¿Superó el límite?": {
+   "main": [
+    [
+     {
+      "node": "Canal (límite)",
+      "type": "main",
+      "index": 0
+     }
+    ],
+    [
+     {
+      "node": "¿Es chat web?",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Canal (límite)": {
+   "main": [
+    [
+     {
+      "node": "Avisar límite WhatsApp",
+      "type": "main",
+      "index": 0
+     }
+    ],
+    [
+     {
+      "node": "Avisar límite web",
+      "type": "main",
+      "index": 0
+     }
+    ],
+    [
+     {
+      "node": "Responder OK (límite)",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  }
+ },
+ "pinData": {}
+}
