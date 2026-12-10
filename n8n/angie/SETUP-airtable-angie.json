@@ -30,7 +30,7 @@
     },
     {
       "parameters": {
-        "jsCode": "// =====================================================================\n//  SETUP — completá el ID de la base (vacía o la que ya tiene Leads) y ejecutá una vez.\n//  La credencial \"Airtable Token\" necesita los permisos schema.bases:read, schema.bases:write,\n//  data.records:read y data.records:write sobre esa base.\n// =====================================================================\nconst BASE = 'appXXXXXXXXXXXXXX';   // <-- REEMPLAZAR\n// =====================================================================\n\nconst T = (name) => ({ name, type: 'singleLineText' });\nconst L = (name) => ({ name, type: 'multilineText' });\nconst N = (name, precision = 0) => ({ name, type: 'number', options: { precision } });\nconst CK = (name) => ({ name, type: 'checkbox', options: { icon: 'check', color: 'greenBright' } });\nconst D = (name) => ({ name, type: 'date', options: { dateFormat: { name: 'iso' } } });\nconst DT = (name) => ({ name, type: 'dateTime', options: { dateFormat: { name: 'iso' }, timeFormat: { name: '24hour' }, timeZone: 'utc' } });\nconst S = (name, opciones) => ({ name, type: 'singleSelect', options: { choices: opciones.map(o => ({ name: o })) } });\nconst E = (name) => ({ name, type: 'email' });\nconst TEL = (name) => ({ name, type: 'phoneNumber' });\n\nconst TABLAS = [\n  { name: 'Leads', description: 'Posibles clientes y conversaciones de Angie', fields: [\n    T('ContactoId'), T('Nombre'), T('Empresa'), T('Rubro'), T('Ciudad'), E('Email'), TEL('Telefono'), CK('OptInWhatsApp'),\n    S('Canal', ['whatsapp', 'instagram', 'facebook', 'web', 'email']), T('Origen'),\n    S('Etapa', ['Nuevo', 'Contactado', 'Conversando', 'Calificado', 'Propuesta', 'Agendado', 'Ganado', 'Perdido', 'Frio']),\n    N('Score'), L('Necesidad'), T('Presupuesto'), L('Resumen'), L('Notas'), L('Historial'),\n    DT('UltimoMensaje'), D('ProximoSeguimiento'), N('Seguimientos'), T('Pais'), S('Idioma', ['es', 'pt', 'en']), L('AccionPendiente')] },\n  { name: 'Catalogo', description: 'Los 94 flujos que vende y gestiona Angie', fields: [\n    T('Codigo'), T('Slug'), S('Producto', ['Turismo', 'Servicios profesionales', 'DM Legal']), T('Rubro'), T('Categoria'),\n    T('Nombre'), L('Descripcion'), L('Requisitos'), CK('Esencial'), CK('Disponible'), T('N8nNombre')] },\n  { name: 'Suscripciones', description: 'Clientes, plan, flujos y estado de cobro', fields: [\n    T('ContactoId'), T('ClienteId'), T('Nombre'), T('Empresa'), TEL('Telefono'), E('Email'), T('Pais'),\n    S('Moneda', ['ARS', 'BRL', 'USD']), S('Idioma', ['es', 'pt', 'en']),\n    S('Plan', ['inicio', 'negocio', 'pro', 'total', 'legal-individual', 'legal-estudio']), L('Flujos'), L('FlujosPausados'),\n    S('Estado', ['Pendiente de pago', 'Activa', 'Morosa', 'Suspendida', 'Baja programada', 'Baja']), CK('Promo'),\n    D('FechaAlta'), D('ProximoCobro'), N('MontoMensual', 2), S('Proveedor', ['mercadopago', 'dlocal']), T('N8nUrl'), L('Notas'),\n    T('RazonSocial'), T('IdFiscal'), D('FechaBaja'), L('MotivoBaja'), N('NPS'), L('NPSComentario'), D('NPSFecha')] },\n  { name: 'Pagos', description: 'Links de pago, implementaciones y mensualidades', fields: [\n    T('Referencia'), T('ContactoId'), T('ClienteId'), T('Nombre'), TEL('Telefono'), E('Email'),\n    S('Concepto', ['Implementación', 'Upgrade', 'Mensualidad']), T('Plan'), D('Periodo'), N('Monto', 2), S('Moneda', ['ARS', 'BRL', 'USD']),\n    S('Proveedor', ['mercadopago', 'dlocal']), S('Estado', ['Pendiente', 'Aprobado', 'Rechazado']), { name: 'Link', type: 'url' },\n    T('IdExterno'), D('FechaPago'), D('Vence'), L('Detalle')] },\n  { name: 'Cambios', description: 'Registro de cambios de flujos hechos por Angie', fields: [\n    DT('Fecha'), T('ContactoId'), T('ClienteId'), S('Accion', ['activar', 'pausar', 'reanudar', 'quitar']), T('Flujo'),\n    S('Resultado', ['aplicado', 'pendiente_instalacion', 'requiere_revision']), L('Detalle'), T('Origen')] },\n  { name: 'Reclamos', description: 'Tickets de reclamos y soporte', fields: [\n    T('Ticket'), T('ContactoId'), T('ClienteId'), T('Nombre'), TEL('Telefono'), T('Canal'), CK('EsCliente'),\n    S('Categoria', ['tecnico', 'facturacion', 'servicio', 'comercial', 'otro']), S('Prioridad', ['alta', 'media', 'baja']), T('Flujo'),\n    L('Descripcion'), S('Estado', ['Abierto', 'En curso', 'Esperando cliente', 'Resuelto']), DT('VenceSLA'), L('Respuesta'), D('FechaResuelto')] },\n];\n\nreturn [{ json: { base: BASE, tablas: TABLAS } }];\n"
+        "jsCode": "// =====================================================================\n//  SETUP — completá el ID de la base (vacía o la que ya tiene Leads) y ejecutá una vez.\n//  La credencial \"Airtable Token\" necesita los permisos schema.bases:read, schema.bases:write,\n//  data.records:read y data.records:write sobre esa base.\n// =====================================================================\nconst BASE = 'appMXBgpLV7mM8RuM';   // <-- REEMPLAZAR\n// =====================================================================\n\nconst T = (name) => ({ name, type: 'singleLineText' });\nconst L = (name) => ({ name, type: 'multilineText' });\nconst N = (name, precision = 0) => ({ name, type: 'number', options: { precision } });\nconst CK = (name) => ({ name, type: 'checkbox', options: { icon: 'check', color: 'greenBright' } });\nconst D = (name) => ({ name, type: 'date', options: { dateFormat: { name: 'iso' } } });\nconst DT = (name) => ({ name, type: 'dateTime', options: { dateFormat: { name: 'iso' }, timeFormat: { name: '24hour' }, timeZone: 'utc' } });\nconst S = (name, opciones) => ({ name, type: 'singleSelect', options: { choices: opciones.map(o => ({ name: o })) } });\nconst E = (name) => ({ name, type: 'email' });\nconst TEL = (name) => ({ name, type: 'phoneNumber' });\n\nconst TABLAS = [\n  { name: 'Leads', description: 'Posibles clientes y conversaciones de Angie', fields: [\n    T('ContactoId'), T('Nombre'), T('Empresa'), T('Rubro'), T('Ciudad'), E('Email'), TEL('Telefono'), CK('OptInWhatsApp'),\n    S('Canal', ['whatsapp', 'instagram', 'facebook', 'web', 'email']), T('Origen'),\n    S('Etapa', ['Nuevo', 'Contactado', 'Conversando', 'Calificado', 'Propuesta', 'Agendado', 'Ganado', 'Perdido', 'Frio']),\n    N('Score'), L('Necesidad'), T('Presupuesto'), L('Resumen'), L('Notas'), L('Historial'),\n    DT('UltimoMensaje'), D('ProximoSeguimiento'), N('Seguimientos'), T('Pais'), S('Idioma', ['es', 'pt', 'en']), L('AccionPendiente')] },\n  { name: 'Catalogo', description: 'Los 94 flujos que vende y gestiona Angie', fields: [\n    T('Codigo'), T('Slug'), S('Producto', ['Turismo', 'Servicios profesionales', 'DM Legal']), T('Rubro'), T('Categoria'),\n    T('Nombre'), L('Descripcion'), L('Requisitos'), CK('Esencial'), CK('Disponible'), T('N8nNombre')] },\n  { name: 'Suscripciones', description: 'Clientes, plan, flujos y estado de cobro', fields: [\n    T('ContactoId'), T('ClienteId'), T('Nombre'), T('Empresa'), TEL('Telefono'), E('Email'), T('Pais'),\n    S('Moneda', ['ARS', 'BRL', 'USD']), S('Idioma', ['es', 'pt', 'en']),\n    S('Plan', ['inicio', 'negocio', 'pro', 'total', 'legal-individual', 'legal-estudio']), L('Flujos'), L('FlujosPausados'),\n    S('Estado', ['Pendiente de pago', 'Activa', 'Morosa', 'Suspendida', 'Baja programada', 'Baja']), CK('Promo'),\n    D('FechaAlta'), D('ProximoCobro'), N('MontoMensual', 2), S('Proveedor', ['mercadopago', 'dlocal']), T('N8nUrl'), L('Notas'),\n    T('RazonSocial'), T('IdFiscal'), D('FechaBaja'), L('MotivoBaja'), N('NPS'), L('NPSComentario'), D('NPSFecha')] },\n  { name: 'Pagos', description: 'Links de pago, implementaciones y mensualidades', fields: [\n    T('Referencia'), T('ContactoId'), T('ClienteId'), T('Nombre'), TEL('Telefono'), E('Email'),\n    S('Concepto', ['Implementación', 'Upgrade', 'Mensualidad']), T('Plan'), D('Periodo'), N('Monto', 2), S('Moneda', ['ARS', 'BRL', 'USD']),\n    S('Proveedor', ['mercadopago', 'dlocal']), S('Estado', ['Pendiente', 'Aprobado', 'Rechazado']), { name: 'Link', type: 'url' },\n    T('IdExterno'), D('FechaPago'), D('Vence'), L('Detalle')] },\n  { name: 'Cambios', description: 'Registro de cambios de flujos hechos por Angie', fields: [\n    DT('Fecha'), T('ContactoId'), T('ClienteId'), S('Accion', ['activar', 'pausar', 'reanudar', 'quitar']), T('Flujo'),\n    S('Resultado', ['aplicado', 'pendiente_instalacion', 'requiere_revision']), L('Detalle'), T('Origen')] },\n  { name: 'Reclamos', description: 'Tickets de reclamos y soporte', fields: [\n    T('Ticket'), T('ContactoId'), T('ClienteId'), T('Nombre'), TEL('Telefono'), T('Canal'), CK('EsCliente'),\n    S('Categoria', ['tecnico', 'facturacion', 'servicio', 'comercial', 'otro']), S('Prioridad', ['alta', 'media', 'baja']), T('Flujo'),\n    L('Descripcion'), S('Estado', ['Abierto', 'En curso', 'Esperando cliente', 'Resuelto']), DT('VenceSLA'), L('Respuesta'), D('FechaResuelto')] },\n];\n\nreturn [{ json: { base: BASE, tablas: TABLAS } }];\n"
       },
       "id": "9a0a2bb3-80d5-4254-9b92-a90f0bd30fcd",
       "name": "Definir tablas",
@@ -58,7 +58,7 @@
       ],
       "credentials": {
         "httpHeaderAuth": {
-          "id": "",
+          "id": "sAUN3rEPwQulSdL1",
           "name": "Airtable Token"
         }
       },
@@ -168,7 +168,7 @@
       ],
       "credentials": {
         "httpHeaderAuth": {
-          "id": "",
+          "id": "sAUN3rEPwQulSdL1",
           "name": "Airtable Token"
         }
       },
@@ -202,7 +202,7 @@
       ],
       "credentials": {
         "httpHeaderAuth": {
-          "id": "",
+          "id": "sAUN3rEPwQulSdL1",
           "name": "Airtable Token"
         }
       },
@@ -234,7 +234,7 @@
       ],
       "credentials": {
         "httpHeaderAuth": {
-          "id": "",
+          "id": "sAUN3rEPwQulSdL1",
           "name": "Airtable Token"
         }
       },
@@ -315,7 +315,7 @@
       ],
       "credentials": {
         "httpHeaderAuth": {
-          "id": "",
+          "id": "sAUN3rEPwQulSdL1",
           "name": "Airtable Token"
         }
       },
