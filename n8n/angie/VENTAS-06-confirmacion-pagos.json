@@ -8,7 +8,7 @@
         "height": 180,
         "color": 5
       },
-      "id": "549624db-e2e4-435c-ab13-19f550f82aeb",
+      "id": "485ef994-3a88-45f1-a28e-e767cb07f41b",
       "name": "Nota 0",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
@@ -23,7 +23,7 @@
         "path": "ventas-pagos",
         "options": {}
       },
-      "id": "e097c1d8-b5ca-4dfc-b64f-0ae35714d2c5",
+      "id": "cb41b1fd-76ed-467b-89a0-f18528fd8db4",
       "name": "Notificación de pago",
       "type": "n8n-nodes-base.webhook",
       "typeVersion": 2,
@@ -31,13 +31,13 @@
         0,
         0
       ],
-      "webhookId": "a04833e6-3cca-40eb-bdb7-15166254d8fc"
+      "webhookId": "ce8e8671-41d2-47d6-a2a5-221a351628cc"
     },
     {
       "parameters": {
-        "jsCode": "// =====================================================================\n//  CONFIG — VENTAS-06 Confirmación de pagos\n// =====================================================================\nconst CONFIG = {\n  airtable_base: 'appMXBgpLV7mM8RuM',           // <-- REEMPLAZAR\n  crm_url: 'http://179.236.84.75:3000',\n  dlocal_api: 'https://api-sbx.dlocalgo.com',    // producción: https://api.dlocalgo.com\n  zona_horaria: 'America/Argentina/Buenos_Aires',\n  equipo: [\n    { nombre: 'Marcelo', whatsapp: 'whatsapp:+5491140382519', recibe: ['altas', 'pagos', 'instalaciones', 'caja', 'mora'] },\n  ],\n  twilio_account_sid: 'ACXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX', // <-- REEMPLAZAR\n  twilio_numero: 'whatsapp:+17372508034',\n};\n// =====================================================================\n\nconst q = $json.query || {};\nconst b = $json.body || {};\nlet proveedor = null, id = null;\n\nif (q.p === 'mp' || b.type === 'payment' || q.topic === 'payment' || q.type === 'payment') {\n  proveedor = 'mercadopago';\n  id = (b.data && b.data.id) || q['data.id'] || (q.topic === 'payment' ? q.id : null);\n} else if (q.p === 'dlocal' || b.payment_id) {\n  proveedor = 'dlocal';\n  id = b.payment_id || b.id || null;\n}\n\nreturn [{ json: { config: CONFIG, proveedor, id: id ? String(id) : null, ignorar: !proveedor || !id } }];\n"
+        "jsCode": "// =====================================================================\n//  CONFIG — VENTAS-06 Confirmación de pagos\n// =====================================================================\nconst CONFIG = {\n  airtable_base: 'appMXBgpLV7mM8RuM',           // <-- REEMPLAZAR\n  crm_url: 'http://179.236.84.75:3000',\n  dlocal_api: 'https://api-sbx.dlocalgo.com',    // producción: https://api.dlocalgo.com\n  zona_horaria: 'America/Argentina/Buenos_Aires',\n  equipo: [\n    { nombre: 'Marcelo', whatsapp: 'whatsapp:+5491140382519', recibe: ['altas', 'pagos', 'instalaciones', 'caja', 'mora'] },\n  ],\n  twilio_account_sid: 'ACXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX', // <-- REEMPLAZAR\n  twilio_numero: 'whatsapp:+17372508034',\n};\n// =====================================================================\n\nconst q = $json.query || {};\nconst b = $json.body || {};\nlet proveedor = null, id = null, tipoMp = null;\n\n// Mercado Pago: API de Orders (type=order, data.id=ORD...) y, por compatibilidad con links viejos, pagos (type=payment)\nconst tipoAviso = String(b.type || q.type || q.topic || '');\nif (q.p === 'mp' || ['order', 'payment'].includes(tipoAviso)) {\n  proveedor = 'mercadopago';\n  tipoMp = tipoAviso === 'payment' ? 'payment' : 'order';\n  id = (b.data && b.data.id) || q['data.id'] || (q.topic === 'payment' ? q.id : null);\n  if (!['order', 'payment'].includes(tipoAviso)) id = null; // avisos de otros temas (merchant_order, etc.) se ignoran\n} else if (q.p === 'dlocal' || b.payment_id) {\n  proveedor = 'dlocal';\n  id = b.payment_id || b.id || null;\n}\nif (id && !/^[A-Za-z0-9_-]{1,80}$/.test(String(id))) id = null;\n\nreturn [{ json: { config: CONFIG, proveedor, tipoMp, id: id ? String(id) : null, ignorar: !proveedor || !id } }];\n"
       },
-      "id": "e29d740a-6451-4513-b142-64248415c46d",
+      "id": "1d0e83dd-21eb-47a6-8251-5cfb6fb464f0",
       "name": "CONFIG + identificar",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -56,7 +56,7 @@
           },
           "conditions": [
             {
-              "id": "bcafe689-e5b2-4240-af07-61ef2fba37b3",
+              "id": "895d7cdd-ed50-4400-9133-50cd8d8b519a",
               "leftValue": "={{ $json.ignorar }}",
               "rightValue": "",
               "operator": {
@@ -70,7 +70,7 @@
         },
         "options": {}
       },
-      "id": "2aedcd45-ad74-4873-b93c-37932225e3da",
+      "id": "09051e72-b997-4989-8d85-325f5e163b5b",
       "name": "¿Notificación válida?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2,
@@ -92,7 +92,7 @@
                 },
                 "conditions": [
                   {
-                    "id": "a3793bb2-cd30-4e8e-95a2-3ed6147a791e",
+                    "id": "a6230858-2af8-4703-a0a4-0ddeffd7176d",
                     "leftValue": "={{ $json.proveedor }}",
                     "rightValue": "mercadopago",
                     "operator": {
@@ -115,7 +115,7 @@
                 },
                 "conditions": [
                   {
-                    "id": "f88158e5-ef18-49b8-b1b4-d1ece29ea17c",
+                    "id": "96912bf4-1a3c-460f-87bf-f024864d607f",
                     "leftValue": "={{ $json.proveedor }}",
                     "rightValue": "dlocal",
                     "operator": {
@@ -133,7 +133,7 @@
         },
         "options": {}
       },
-      "id": "aebfb8e0-6a40-42e2-8742-21b5bd5f2b69",
+      "id": "4d0c1a6e-0984-43ef-91d0-b4e8d6dd7d65",
       "name": "Proveedor",
       "type": "n8n-nodes-base.switch",
       "typeVersion": 3,
@@ -144,12 +144,12 @@
     },
     {
       "parameters": {
-        "url": "=https://api.mercadopago.com/v1/payments/{{ $json.id }}",
+        "url": "=https://api.mercadopago.com/v1/{{ $json.tipoMp === 'payment' ? 'payments' : 'orders' }}/{{ encodeURIComponent($json.id) }}",
         "authentication": "genericCredentialType",
         "genericAuthType": "httpHeaderAuth",
         "options": {}
       },
-      "id": "8a53f886-ef1c-4d44-9440-a0a15ed7543f",
+      "id": "64b44806-4ac1-4189-909f-69adba7e99dc",
       "name": "Consultar Mercado Pago",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
@@ -173,7 +173,7 @@
         "genericAuthType": "httpHeaderAuth",
         "options": {}
       },
-      "id": "7faf8e41-7069-4553-9156-70a4acd03b2c",
+      "id": "8f4c7f4b-840e-4da0-a077-2d9f0c2623a0",
       "name": "Consultar dLocal Go",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
@@ -192,9 +192,9 @@
     },
     {
       "parameters": {
-        "jsCode": "// Lleva la respuesta de Mercado Pago o dLocal Go a un formato común.\nconst base = $('CONFIG + identificar').first().json;\nconst p = $json || {};\nlet estado = 'pendiente', referencia = '', monto = 0, moneda = '';\n\nif (base.proveedor === 'mercadopago') {\n  const s = String(p.status || '');\n  estado = s === 'approved' ? 'aprobado' : ['rejected', 'cancelled', 'refunded', 'charged_back'].includes(s) ? 'rechazado' : 'pendiente';\n  referencia = String(p.external_reference || '');\n  monto = Number(p.transaction_amount || 0);\n  moneda = String(p.currency_id || '');\n} else {\n  const s = String(p.status || '').toUpperCase();\n  estado = ['PAID', 'COMPLETED', 'APPROVED'].includes(s) ? 'aprobado' : ['REJECTED', 'CANCELLED', 'EXPIRED'].includes(s) ? 'rechazado' : 'pendiente';\n  referencia = String(p.order_id || '');\n  monto = Number(p.amount || 0);\n  moneda = String(p.currency || '');\n}\n\nconst ok = !!referencia && /^DMG-/.test(referencia);\nreturn [{ json: {\n  ...base, estado, referencia, monto, moneda, idExterno: base.id, valido: ok,\n  formulaPago: `{Referencia}='${referencia.replace(/'/g, \"\\\\'\")}'`,\n} }];\n"
+        "jsCode": "// Lleva la respuesta de Mercado Pago o dLocal Go a un formato común.\nconst base = $('CONFIG + identificar').first().json;\nconst p = $json || {};\nlet estado = 'pendiente', referencia = '', monto = 0, moneda = '';\n\nif (base.proveedor === 'mercadopago' && base.tipoMp !== 'payment') {\n  // API de Orders: pagada = status processed + status_detail accredited\n  const s = String(p.status || ''), d = String(p.status_detail || '');\n  estado = (s === 'processed' && (!d || d === 'accredited')) ? 'aprobado'\n    : ['failed', 'canceled', 'cancelled', 'expired', 'refunded', 'charged_back'].includes(s) ? 'rechazado' : 'pendiente';\n  referencia = String(p.external_reference || '');\n  const pagado = Number(p.total_paid_amount || 0);\n  monto = pagado > 0 ? pagado : Number(p.total_amount || 0);\n  const tx = ((p.transactions || {}).payments || [])[0] || {};\n  moneda = String(p.currency || tx.currency || '');\n} else if (base.proveedor === 'mercadopago') {\n  const s = String(p.status || '');\n  estado = s === 'approved' ? 'aprobado' : ['rejected', 'cancelled', 'refunded', 'charged_back'].includes(s) ? 'rechazado' : 'pendiente';\n  referencia = String(p.external_reference || '');\n  monto = Number(p.transaction_amount || 0);\n  moneda = String(p.currency_id || '');\n} else {\n  const s = String(p.status || '').toUpperCase();\n  estado = ['PAID', 'COMPLETED', 'APPROVED'].includes(s) ? 'aprobado' : ['REJECTED', 'CANCELLED', 'EXPIRED'].includes(s) ? 'rechazado' : 'pendiente';\n  referencia = String(p.order_id || '');\n  monto = Number(p.amount || 0);\n  moneda = String(p.currency || '');\n}\n\nconst ok = !!referencia && /^DMG-/.test(referencia);\nreturn [{ json: {\n  ...base, estado, referencia, monto, moneda, idExterno: base.id, valido: ok,\n  formulaPago: `{Referencia}='${referencia.replace(/'/g, \"\\\\'\")}'`,\n} }];\n"
       },
-      "id": "04a95b58-10a7-4165-b5f0-3e3fd54c87b0",
+      "id": "06fea980-a68c-47f5-a301-84e6ca17802f",
       "name": "Normalizar pago",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -213,7 +213,7 @@
           },
           "conditions": [
             {
-              "id": "24a4ab71-810b-4bb2-98b9-23d161f2394d",
+              "id": "2af4d5c0-ab7b-4b4b-b9d3-7a12bf3fb967",
               "leftValue": "={{ $json.valido }}",
               "rightValue": "",
               "operator": {
@@ -227,7 +227,7 @@
         },
         "options": {}
       },
-      "id": "4d764c8c-f6a0-4c01-b27d-3a84348368fa",
+      "id": "55dd3d5c-8512-4b59-a84a-2ec51b95e349",
       "name": "¿Referencia nuestra?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2,
@@ -256,7 +256,7 @@
         },
         "options": {}
       },
-      "id": "7beacff5-041b-4c78-a892-23dafa5b3f52",
+      "id": "2f68c715-97a2-4811-b801-b819c9a82acb",
       "name": "Buscar pago",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
@@ -291,7 +291,7 @@
         },
         "options": {}
       },
-      "id": "f6c4cb30-bbb8-4f2b-8c3f-7552683614c2",
+      "id": "a79e0c9a-5a49-4f46-abbb-8b72ebe32d10",
       "name": "Buscar suscripción",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
@@ -311,7 +311,7 @@
       "parameters": {
         "jsCode": "// Aplica el resultado de un pago: actualiza Pagos y Suscripciones, da de alta en el CRM y arma avisos.\n// Idempotente: si el pago ya estaba en ese estado no hace nada.\nconst N = $('Normalizar pago').first().json;\nconst C = N.config;\nconst recPago = (($('Buscar pago').first().json.records) || [])[0];\nlet recSub = null;\ntry { recSub = (($('Buscar suscripción').first().json.records) || [])[0] || null; } catch (e) { recSub = null; }\nconst http = (opts) => this.helpers.httpRequest({ json: true, timeout: 15000, ...opts });\n\nif (!recPago) {\n  return [{ json: { accion: 'solo_aviso', avisoTipo: 'pagos',\n    avisoTexto: `⚠️ Llegó un pago (${N.proveedor} ${N.idExterno}, ${N.estado}) con referencia \"${N.referencia}\" que no está en Airtable. Revisalo.` } }];\n}\nconst pago = recPago.fields || {};\nconst ESTADO = { aprobado: 'Aprobado', rechazado: 'Rechazado', pendiente: 'Pendiente' }[N.estado];\nif (pago.Estado === ESTADO) return [];                       // ya procesado\n\nlet det = {};\ntry { det = JSON.parse(pago.Detalle || '{}'); } catch (e) { det = {}; }\nconst hoy = new Date();\nconst iso = (d) => d.toISOString().slice(0, 10);\nconst sumarMeses = (fecha, n) => { const d = new Date(fecha + 'T12:00:00Z'); d.setUTCMonth(d.getUTCMonth() + n); return iso(d); };\n\nconst out = {\n  accion: 'actualizar',\n  pagoId: recPago.id,\n  pagoUpdate: { fields: { Estado: ESTADO, IdExterno: N.idExterno, FechaPago: N.estado === 'aprobado' ? iso(hoy) : null }, typecast: true },\n  subId: recSub ? recSub.id : null,\n  subUpdate: null,\n  leadBody: null,\n  avisoTipo: 'pagos',\n  avisoTexto: '',\n  clienteTo: pago.Telefono ? `whatsapp:${pago.Telefono}` : '',\n  clienteTexto: '',\n  config: C,\n};\nconst idioma = ['es', 'pt', 'en'].includes(det.idioma) ? det.idioma : (recSub && ['es', 'pt', 'en'].includes(recSub.fields.Idioma) ? recSub.fields.Idioma : 'es');\nconst TXT = {\n  es: {\n    rechazado: 'El pago no se pudo completar. Si quieres, te generamos otro link o lo pagas con otro medio: responde este mensaje.',\n    impl: '¡Gracias! Recibimos el pago de la implementación. En las próximas horas te escribe el equipo de DM Global para la puesta en marcha y te pedimos los accesos necesarios. Puedes preguntarme por aquí lo que necesites.',\n    upgrade: (plan) => `¡Listo! Recibimos el pago y tu plan pasó a ${plan}. El equipo instala los flujos nuevos y te avisa cuando estén funcionando.`,\n    mensual: '¡Gracias! Recibimos el pago de la mensualidad.',\n  },\n  pt: {\n    rechazado: 'O pagamento não foi concluído. Se quiser, geramos outro link ou você paga por outro meio: é só responder esta mensagem.',\n    impl: 'Obrigado! Recebemos o pagamento da implementação. Nas próximas horas a equipe da DM Global vai entrar em contato para a configuração e pedir os acessos necessários. Pode me perguntar por aqui o que precisar.',\n    upgrade: (plan) => `Pronto! Recebemos o pagamento e seu plano passou para ${plan}. A equipe vai instalar os novos fluxos e avisar quando estiverem funcionando.`,\n    mensual: 'Obrigado! Recebemos o pagamento da mensalidade.',\n  },\n  en: {\n    rechazado: \"The payment couldn't be completed. If you like, we can send you a new link or you can pay another way: just reply to this message.\",\n    impl: \"Thank you! We received your setup payment. Within the next few hours the DM Global team will contact you to get started and request the access we need. Feel free to ask me anything here.\",\n    upgrade: (plan) => `Done! We received your payment and your plan is now ${plan}. The team will install the new workflows and let you know when they're live.`,\n    mensual: 'Thank you! We received your monthly payment.',\n  },\n}[idioma];\nconst quien = pago.Nombre || (recSub && recSub.fields.Empresa) || pago.Telefono || pago.Email;\nconst montoTxt = `${pago.Monto} ${pago.Moneda}`;\nconst montoDistinto = N.monto && Number(N.monto) + 0.01 < Number(pago.Monto);\n\nif (N.estado !== 'aprobado') {\n  out.avisoTexto = N.estado === 'rechazado' ? `❌ Pago rechazado · ${quien} · ${pago.Concepto} ${montoTxt} · Ref ${pago.Referencia}` : '';\n  out.clienteTexto = N.estado === 'rechazado' ? TXT.rechazado : '';\n  return [{ json: out }];\n}\n\nif (montoDistinto) {\n  out.pagoUpdate.fields.Estado = 'Pendiente';\n  out.avisoTexto = `⚠️ Pago con monto menor al esperado · ${quien} · recibido ${N.monto} ${N.moneda}, esperado ${montoTxt} · Ref ${pago.Referencia}. No se activó nada.`;\n  return [{ json: out }];\n}\n\nconst s = recSub ? recSub.fields : {};\nconst flujos = Array.isArray(det.flujos) ? det.flujos : String(s.Flujos || '').split(',').filter(Boolean);\nlet clienteId = s.ClienteId || pago.ClienteId || '';\nconst notas = [];\n\nif (pago.Concepto === 'Implementación') {\n  // Alta en el CRM y flujos asignados\n  if (!clienteId) {\n    try {\n      const r = await http({ method: 'POST', url: `${C.crm_url}/api/clients`, body: {\n        name: det.empresa || s.Empresa || pago.Nombre || pago.Email, email: pago.Email || s.Email || '',\n        phone: pago.Telefono || s.Telefono || '', country: det.pais || s.Pais || '',\n        timezone: C.zona_horaria, currency: pago.Moneda, categories: det.rubros || [] } });\n      clienteId = r.id || '';\n    } catch (e) { notas.push('No se pudo crear el cliente en el CRM: ' + String(e.message || e).slice(0, 120)); }\n  }\n  if (clienteId) {\n    for (const f of flujos) {\n      try { await http({ method: 'POST', url: `${C.crm_url}/api/clients/${encodeURIComponent(clienteId)}/flows`, body: { flowName: f.toLowerCase() } }); }\n      catch (e) { if (!/duplic|already|exist/i.test(String(e.message))) notas.push(`CRM ${f}: ${String(e.message || e).slice(0, 80)}`); }\n    }\n  }\n  const alta = iso(hoy);\n  out.subUpdate = { fields: {\n    ClienteId: clienteId, Estado: 'Activa', FechaAlta: alta, Plan: pago.Plan,\n    ProximoCobro: sumarMeses(alta, 1 + (Number(det.meses_gratis) || 0)),\n    Flujos: flujos.join(','), FlujosPausados: flujos.join(','),   // pausados hasta que el equipo los instale\n    MontoMensual: det.mensual || s.MontoMensual || null,\n    Notas: `${s.Notas ? s.Notas + '\\n' : ''}${alta}: implementación pagada (${montoTxt}). Pendiente de instalación.`,\n  }, typecast: true };\n  if (pago.ContactoId) out.leadBody = { performUpsert: { fieldsToMergeOn: ['ContactoId'] }, typecast: true,\n    records: [{ fields: { ContactoId: pago.ContactoId, Etapa: 'Ganado', ProximoSeguimiento: null } }] };\n  out.avisoTipo = 'altas';\n  out.avisoTexto = `🎉 Cliente nuevo · ${quien}\\nPlan ${pago.Plan} · ${montoTxt} (${pago.Proveedor})\\nCRM: ${clienteId || 'SIN CREAR'}\\n🛠 Provisionar su n8n e instalar: ${flujos.join(', ')}` +\n    (notas.length ? `\\n⚠️ ${notas.join(' | ')}` : '');\n  out.clienteTexto = TXT.impl;\n} else if (pago.Concepto === 'Upgrade') {\n  const nuevos = flujos.filter(f => !String(s.Flujos || '').split(',').includes(f));\n  if (clienteId) for (const f of nuevos) {\n    try { await http({ method: 'POST', url: `${C.crm_url}/api/clients/${encodeURIComponent(clienteId)}/flows`, body: { flowName: f.toLowerCase() } }); }\n    catch (e) { notas.push(`CRM ${f}: ${String(e.message || e).slice(0, 80)}`); }\n  }\n  const paus = [...new Set([...String(s.FlujosPausados || '').split(',').filter(Boolean), ...nuevos])];\n  out.subUpdate = { fields: { Plan: pago.Plan, Flujos: flujos.join(','), FlujosPausados: paus.join(','), MontoMensual: det.mensual || s.MontoMensual }, typecast: true };\n  out.avisoTipo = 'instalaciones';\n  out.avisoTexto = `⬆️ Upgrade pagado · ${quien} → plan ${pago.Plan} (${montoTxt})\\n🛠 Instalar: ${nuevos.join(', ') || '—'}` + (notas.length ? `\\n⚠️ ${notas.join(' | ')}` : '');\n  out.clienteTexto = TXT.upgrade(pago.Plan);\n} else {\n  // Mensualidad\n  const desde = s.ProximoCobro || iso(hoy);\n  const estabaSuspendida = s.Estado === 'Suspendida';\n  out.subUpdate = { fields: { Estado: 'Activa', ProximoCobro: sumarMeses(desde, 1) }, typecast: true };\n  out.avisoTipo = estabaSuspendida ? 'mora' : 'pagos';\n  out.avisoTexto = `✅ Mensualidad cobrada · ${quien} · ${montoTxt} (${pago.Periodo || ''})` + (estabaSuspendida ? '\\n▶️ La cuenta estaba suspendida: reactivar sus flujos.' : '');\n  out.clienteTexto = TXT.mensual;\n}\nreturn [{ json: out }];\n"
       },
-      "id": "b4a5da66-e1d5-44f1-80ae-a1e9e306114f",
+      "id": "40675005-93b3-47be-8326-6bf223ac6247",
       "name": "Procesar pago",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -330,7 +330,7 @@
           },
           "conditions": [
             {
-              "id": "2c7b3ada-03c5-47e7-b22c-8fd8ca7f283f",
+              "id": "4206e568-cc7c-4f17-a981-95a11e531bf1",
               "leftValue": "={{ $json.accion }}",
               "rightValue": "actualizar",
               "operator": {
@@ -343,7 +343,7 @@
         },
         "options": {}
       },
-      "id": "e4165052-0ba4-4251-b1f1-f9b0e6705f86",
+      "id": "671d5eb0-626a-44bc-b63f-747a56b7d551",
       "name": "¿Actualizar registros?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2,
@@ -363,7 +363,7 @@
         "jsonBody": "={{ JSON.stringify($('Procesar pago').first().json.pagoUpdate) }}",
         "options": {}
       },
-      "id": "68c94d12-9f15-4dce-ae33-770cb8ccea44",
+      "id": "9c120985-69af-41de-9caf-48e6429fbdd9",
       "name": "Actualizar pago",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
@@ -389,7 +389,7 @@
           },
           "conditions": [
             {
-              "id": "ee0133cb-64fe-40fd-8b3d-2fc83e069098",
+              "id": "5429f8b5-c3b1-4438-aea4-9c3f5d409539",
               "leftValue": "={{ !!($('Procesar pago').first().json.subId && $('Procesar pago').first().json.subUpdate) }}",
               "rightValue": "",
               "operator": {
@@ -403,7 +403,7 @@
         },
         "options": {}
       },
-      "id": "f705cbad-3847-408e-a4b1-50c19029c94d",
+      "id": "9e757842-f4ba-408e-88dc-0f81a56d721e",
       "name": "¿Cambia la suscripción?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2,
@@ -423,7 +423,7 @@
         "jsonBody": "={{ JSON.stringify($('Procesar pago').first().json.subUpdate) }}",
         "options": {}
       },
-      "id": "7db2eff1-245f-4209-90af-df40611488f4",
+      "id": "68959993-fdfe-4263-a504-4da7e4e78f59",
       "name": "Actualizar suscripción",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
@@ -449,7 +449,7 @@
           },
           "conditions": [
             {
-              "id": "2112bee9-db94-4b77-94c3-f5f03125f80d",
+              "id": "508b3e8e-92d4-40e2-bfe7-690e4d6fb6a5",
               "leftValue": "={{ !!$('Procesar pago').first().json.leadBody }}",
               "rightValue": "",
               "operator": {
@@ -463,7 +463,7 @@
         },
         "options": {}
       },
-      "id": "5c972101-2c86-42c7-bf39-d65869f30055",
+      "id": "0bc1cd91-48b2-46cc-ac52-5b39794e492a",
       "name": "¿Lead ganado?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2,
@@ -483,7 +483,7 @@
         "jsonBody": "={{ JSON.stringify($('Procesar pago').first().json.leadBody) }}",
         "options": {}
       },
-      "id": "bb07efc2-b8a8-4a70-94d4-e75a5575cf95",
+      "id": "a8e53554-fe65-4ee2-b5f3-a346a24cf149",
       "name": "Marcar lead ganado",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
@@ -503,7 +503,7 @@
       "parameters": {
         "jsCode": "// Reparte un aviso entre las personas del equipo que reciben ese tipo de aviso.\n// Espera en el item: avisoTexto, avisoTipo. Usa la lista \"equipo\" del CONFIG.\nconst C = $('CONFIG + identificar').first().json.config;\nconst out = [];\nfor (const it of $input.all()) {\n  const { avisoTexto, avisoTipo } = it.json;\n  if (!avisoTexto) continue;\n  for (const p of (C.equipo || [])) {\n    if (!p.whatsapp || !(p.recibe || []).includes(avisoTipo)) continue;\n    out.push({ json: { to: p.whatsapp, body: String(avisoTexto).slice(0, 1550), config: C } });\n  }\n}\nreturn out;\n"
       },
-      "id": "56915317-5c1d-4681-9b31-8207c43e7b08",
+      "id": "d73ab484-2f1d-4e53-8f8e-6e11e780c96f",
       "name": "Avisos al equipo",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -545,7 +545,7 @@
           }
         }
       },
-      "id": "420601fd-9b93-4c01-9286-fc60edc86290",
+      "id": "af87e43b-e0e6-4197-bb56-caab5a209242",
       "name": "Enviar aviso",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
@@ -571,7 +571,7 @@
           },
           "conditions": [
             {
-              "id": "a8079a9d-0197-4384-913d-bfe5cb3130ef",
+              "id": "66450215-3dfb-4c2c-9846-148844eef552",
               "leftValue": "={{ !!($('Procesar pago').first().json.clienteTexto && $('Procesar pago').first().json.clienteTo) }}",
               "rightValue": "",
               "operator": {
@@ -585,7 +585,7 @@
         },
         "options": {}
       },
-      "id": "45a0576c-26dc-46b8-acd3-a17f70a5f7a5",
+      "id": "66c3c86d-a6e5-4eb8-bede-99f98f019118",
       "name": "¿Mensaje al cliente?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2,
@@ -620,7 +620,7 @@
         },
         "options": {}
       },
-      "id": "1737d879-753a-4069-9225-91d15a5cb849",
+      "id": "78dddd43-3298-4525-8078-11189fe2c7af",
       "name": "Enviar al cliente",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,

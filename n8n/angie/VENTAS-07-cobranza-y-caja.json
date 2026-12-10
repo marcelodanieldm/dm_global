@@ -8,7 +8,7 @@
         "height": 190,
         "color": 5
       },
-      "id": "18ad6fea-efa6-4d6a-9dd5-dfa7f9351ac4",
+      "id": "d5b7d1b7-6598-4207-83bb-3423bf349dfc",
       "name": "Nota 0",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
@@ -28,7 +28,7 @@
           ]
         }
       },
-      "id": "2803b046-f08f-4bbd-8eed-7b77367032a9",
+      "id": "b6c07fde-0ac9-440f-9ef2-261d8429583e",
       "name": "Todos los días 9:00",
       "type": "n8n-nodes-base.scheduleTrigger",
       "typeVersion": 1.2,
@@ -41,7 +41,7 @@
       "parameters": {
         "jsCode": "// =====================================================================\n//  CONFIG — VENTAS-07 Cobranza mensual y caja\n// =====================================================================\nreturn [{ json: { config: {\n  airtable_base: 'appMXBgpLV7mM8RuM',           // <-- REEMPLAZAR\n  zona_horaria: 'America/Argentina/Buenos_Aires',\n  n8n_publico: 'https://n8n.dmglobal.tech',\n  sitio: 'https://dmglobal.tech',\n  dlocal_api: 'https://api-sbx.dlocalgo.com',    // producción: https://api.dlocalgo.com\n  proveedor_por_moneda: { ARS: 'mercadopago', BRL: 'dlocal', USD: 'dlocal' },\n  dias_aviso_previo: 3,          // se genera el link de la mensualidad 3 días antes\n  recordatorios_dias: [0, 3, 10], // días después del vencimiento en que se recuerda\n  dias_morosa: 10,               // desde acá la cuenta pasa a Morosa\n  dias_sugerir_suspension: 20,   // aviso al equipo; la suspensión la decide una persona\n  // Plantillas de WhatsApp aprobadas (Twilio Content), una por idioma: {{1}} nombre, {{2}} monto, {{3}} link\n  plantilla_cobro: { es: 'HXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX', pt: 'HXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX', en: 'HXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX' },\n  plantilla_recordatorio: { es: 'HXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX', pt: 'HXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX', en: 'HXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX' },\n  // Encuesta de satisfacción a los 30 días del alta: {{1}} nombre (respuesta de 0 a 10, la procesa Angie)\n  plantilla_nps: { es: 'HXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX', pt: 'HXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX', en: 'HXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX' },\n  dias_encuesta: 30,\n  equipo: [\n    { nombre: 'Marcelo', whatsapp: 'whatsapp:+5491140382519', recibe: ['caja', 'mora', 'reclamos', 'bajas'] },\n  ],\n  twilio_account_sid: 'ACXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX', // <-- REEMPLAZAR\n  twilio_numero: 'whatsapp:+17372508034',\n} } }];\n"
       },
-      "id": "64aa92d5-e6a6-45d6-97f3-ce2c74d4c9ea",
+      "id": "4185dbef-2d54-4101-bac1-5c17313dfc78",
       "name": "CONFIG",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -88,7 +88,7 @@
           }
         }
       },
-      "id": "c5ca83cb-f529-4275-be6e-6f358897db60",
+      "id": "7b5f23d4-4133-417c-b5e6-a30948b7aa70",
       "name": "Leer suscripciones",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
@@ -141,7 +141,7 @@
           }
         }
       },
-      "id": "d050d02e-7658-4ee6-8b90-1f1ddb401ad8",
+      "id": "b312111d-8482-4489-95a9-ef1f33a29c20",
       "name": "Leer pagos",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
@@ -177,7 +177,7 @@
         },
         "options": {}
       },
-      "id": "1b502939-e8cc-4b53-b908-e91572693225",
+      "id": "87d8b461-09a2-429a-a5cf-0cbb4ad22dbf",
       "name": "Leer reclamos abiertos",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
@@ -196,9 +196,9 @@
     },
     {
       "parameters": {
-        "jsCode": "// Decide qué cobrar, a quién recordar y qué avisar, y arma el reporte de caja.\nconst C = $('CONFIG').first().json.config;\nconst subs = [];\nfor (const it of $('Leer suscripciones').all()) for (const r of (it.json.records || [])) subs.push({ id: r.id, ...r.fields });\nconst pagos = [];\nfor (const it of $('Leer pagos').all()) for (const r of (it.json.records || [])) pagos.push({ id: r.id, ...r.fields });\n\nconst hoyStr = new Date().toLocaleDateString('en-CA', { timeZone: C.zona_horaria });\nconst hoy = new Date(hoyStr + 'T12:00:00Z');\nconst dias = (f) => Math.round((new Date(String(f).slice(0, 10) + 'T12:00:00Z') - hoy) / 864e5);\nconst fmt = (m, mon) => {\n  const n = Number(m || 0).toLocaleString('es-AR', { maximumFractionDigits: 0 });\n  return mon === 'ARS' ? `$ ${n} ARS` : mon === 'BRL' ? `R$ ${n}` : `USD ${n}`;\n};\nconst ref = () => `DMG-MEN-${hoyStr.replace(/-/g, '')}-${Math.random().toString(36).slice(2, 7).toUpperCase()}`;\n\nconst out = [];\nconst mora = [];\nconst bajas = [];\nfor (const s of subs) {\n  const idiomaS = ['es', 'pt', 'en'].includes(s.Idioma) ? s.Idioma : (s.Pais === 'BR' ? 'pt' : 'es');\n  const nombreS = (s.Nombre || s.Empresa || '').split(' ')[0] || { es: 'hola', pt: 'olá', en: 'hi' }[idiomaS];\n  // Bajas programadas que llegan a su fecha\n  if (s.Estado === 'Baja programada' && s.FechaBaja && dias(s.FechaBaja) <= 0) {\n    out.push({ json: { tipo: 'actualizar_sub', subId: s.id, config: C, subUpdate: { fields: { Estado: 'Baja' }, typecast: true } } });\n    bajas.push(`• ${s.Empresa || s.Nombre} (${s.ClienteId || 'sin CRM'}): desactivar sus flujos en n8n, exportar sus datos si los pidió y pausar el contenedor`);\n    continue;\n  }\n  // Encuesta de satisfacción a los N días del alta\n  if (s.Estado === 'Activa' && s.FechaAlta && !s.NPSFecha && dias(s.FechaAlta) === -C.dias_encuesta && s.Telefono) {\n    out.push({ json: { tipo: 'encuesta', to: `whatsapp:${s.Telefono}`, contentSid: C.plantilla_nps[idiomaS] || C.plantilla_nps.es,\n      waVars: JSON.stringify({ 1: nombreS }), config: C } });\n  }\n  if (!['Activa', 'Morosa', 'Suspendida'].includes(s.Estado) || !s.ProximoCobro || !s.MontoMensual) continue;\n  const d = dias(s.ProximoCobro);\n  const periodo = String(s.ProximoCobro).slice(0, 10);\n  const delPeriodo = pagos.filter(p => p.ContactoId === s.ContactoId && p.Concepto === 'Mensualidad' && String(p.Periodo || '') === periodo);\n  const pagado = delPeriodo.some(p => p.Estado === 'Aprobado');\n  const pendiente = delPeriodo.find(p => p.Estado === 'Pendiente');\n  if (pagado) continue;\n  const idioma = ['es', 'pt', 'en'].includes(s.Idioma) ? s.Idioma : (s.Pais === 'BR' ? 'pt' : 'es');\n  const nombre = (s.Nombre || s.Empresa || '').split(' ')[0] || { es: 'hola', pt: 'olá', en: 'hi' }[idioma];\n  const contentCobro = C.plantilla_cobro[idioma] || C.plantilla_cobro.es;\n  const contentRecordatorio = C.plantilla_recordatorio[idioma] || C.plantilla_recordatorio.es;\n  const monto = Number(s.MontoMensual);\n  const montoTxt = fmt(monto, s.Moneda);\n\n  if (!pendiente && d <= C.dias_aviso_previo) {\n    const proveedor = s.Proveedor || C.proveedor_por_moneda[s.Moneda] || 'dlocal';\n    const referencia = ref();\n    const descripcion = `DM Global · ${{ es: 'Mensualidad', pt: 'Mensalidade', en: 'Monthly fee' }[idioma]} ${periodo.slice(0, 7)} · plan ${s.Plan}`;\n    const notif = `${C.n8n_publico}/webhook/ventas-pagos?p=${proveedor === 'mercadopago' ? 'mp' : 'dlocal'}`;\n    out.push({ json: {\n      tipo: 'crear_cobro', proveedor,\n      mpBody: { items: [{ title: descripcion, quantity: 1, unit_price: monto, currency_id: s.Moneda }], external_reference: referencia,\n        notification_url: notif, payer: s.Email ? { email: s.Email } : undefined, statement_descriptor: 'DMGLOBAL',\n        back_urls: { success: `${C.sitio}/gracias`, failure: `${C.sitio}/pago-pendiente`, pending: `${C.sitio}/pago-pendiente` }, auto_return: 'approved' },\n      dlocalBody: { currency: s.Moneda, amount: monto, country: s.Pais || 'AR', order_id: referencia, description: descripcion,\n        notification_url: notif, success_url: `${C.sitio}/gracias`, back_url: C.sitio },\n      pagoFields: { Referencia: referencia, ContactoId: s.ContactoId, ClienteId: s.ClienteId || '', Nombre: s.Nombre || '',\n        Telefono: s.Telefono || '', Email: s.Email || '', Concepto: 'Mensualidad', Plan: s.Plan, Periodo: periodo,\n        Monto: monto, Moneda: s.Moneda, Proveedor: proveedor, Estado: 'Pendiente', Vence: periodo },\n      to: s.Telefono ? `whatsapp:${s.Telefono}` : '', nombre, montoTxt, contentSid: contentCobro, config: C,\n    } });\n    continue;\n  }\n  if (pendiente && d <= 0) {\n    const atraso = -d;\n    if (C.recordatorios_dias.includes(atraso) && s.Telefono) {\n      out.push({ json: { tipo: 'recordatorio', to: `whatsapp:${s.Telefono}`, contentSid: contentRecordatorio, config: C,\n        waVars: JSON.stringify({ 1: nombre, 2: montoTxt, 3: pendiente.Link || C.sitio }) } });\n    }\n    if (atraso >= C.dias_morosa && s.Estado === 'Activa') {\n      out.push({ json: { tipo: 'actualizar_sub', subId: s.id, config: C,\n        subUpdate: { fields: { Estado: 'Morosa' }, typecast: true } } });\n    }\n    if (atraso >= C.dias_morosa) mora.push(`• ${s.Empresa || s.Nombre} · ${montoTxt} · ${atraso} días${atraso >= C.dias_sugerir_suspension ? ' · ⛔ sugerido suspender' : ''}`);\n  }\n}\n\n// ---- Reclamos abiertos ----\nlet reclamos = [];\ntry { for (const it of $('Leer reclamos abiertos').all()) for (const r of (it.json.records || [])) reclamos.push(r.fields || {}); } catch (e) { reclamos = []; }\n\n// ---- Caja ----\nconst mes = hoyStr.slice(0, 7);\nconst por = (arr, campo) => arr.reduce((a, p) => { a[p.Moneda] = (a[p.Moneda] || 0) + Number(p[campo] || 0); return a; }, {});\nconst linea = (obj) => Object.entries(obj).filter(([, v]) => v).map(([m, v]) => fmt(v, m)).join(' + ') || '0';\nconst cobradoMes = pagos.filter(p => p.Estado === 'Aprobado' && String(p.FechaPago || '').startsWith(mes));\nconst pendientes = pagos.filter(p => p.Estado === 'Pendiente');\nconst vencidos = pendientes.filter(p => p.Vence && dias(p.Vence) < 0);\nconst activas = subs.filter(s => ['Activa', 'Morosa'].includes(s.Estado));\nconst altasMes = cobradoMes.filter(p => p.Concepto === 'Implementación').length;\nconst cuenta = (e) => subs.filter(s => s.Estado === e).length;\n\nconst caja = `💰 Caja DM Global · ${hoyStr}\nCobrado en ${mes}: ${linea(por(cobradoMes, 'Monto'))}\n  · implementaciones: ${linea(por(cobradoMes.filter(p => p.Concepto !== 'Mensualidad'), 'Monto'))}\n  · mensualidades: ${linea(por(cobradoMes.filter(p => p.Concepto === 'Mensualidad'), 'Monto'))}\nPor cobrar: ${linea(por(pendientes, 'Monto'))} (${pendientes.length} links)\nVencido: ${linea(por(vencidos, 'Monto'))} (${vencidos.length})\nIngreso mensual recurrente: ${linea(por(activas, 'MontoMensual'))}\nReclamos abiertos: ${reclamos.filter(r => r.Estado !== 'Resuelto').length}\nClientes: ${cuenta('Activa')} activos · ${cuenta('Morosa')} morosos · ${cuenta('Suspendida')} suspendidos · ${cuenta('Pendiente de pago')} esperando pago · ${altasMes} altas este mes`;\n\nout.push({ json: { tipo: 'aviso', avisoTipo: 'caja', avisoTexto: caja, config: C } });\nif (bajas.length) out.push({ json: { tipo: 'aviso', avisoTipo: 'bajas', avisoTexto: `👋 Bajas que vencen hoy\\n${bajas.join('\\n')}`, config: C } });\n\n// Reclamos fuera de plazo\nconst ahoraIso = new Date().toISOString();\nconst vencidosSLA = reclamos.filter(r => r.Estado !== 'Resuelto' && r.VenceSLA && r.VenceSLA < ahoraIso);\nif (vencidosSLA.length) out.push({ json: { tipo: 'aviso', avisoTipo: 'reclamos', config: C,\n  avisoTexto: `🚨 Reclamos fuera de plazo (${vencidosSLA.length})\\n` + vencidosSLA.slice(0, 15).map(r => `• ${r.Ticket} · ${r.Prioridad} · ${r.Categoria} · ${r.Nombre || r.Telefono || ''} · ${r.Estado}`).join('\\n') } });\nif (mora.length) out.push({ json: { tipo: 'aviso', avisoTipo: 'mora', avisoTexto: `⏰ Cuentas atrasadas\\n${mora.join('\\n')}`, config: C } });\nreturn out;\n"
+        "jsCode": "// Decide qué cobrar, a quién recordar y qué avisar, y arma el reporte de caja.\nconst C = $('CONFIG').first().json.config;\nconst subs = [];\nfor (const it of $('Leer suscripciones').all()) for (const r of (it.json.records || [])) subs.push({ id: r.id, ...r.fields });\nconst pagos = [];\nfor (const it of $('Leer pagos').all()) for (const r of (it.json.records || [])) pagos.push({ id: r.id, ...r.fields });\n\nconst hoyStr = new Date().toLocaleDateString('en-CA', { timeZone: C.zona_horaria });\nconst hoy = new Date(hoyStr + 'T12:00:00Z');\nconst dias = (f) => Math.round((new Date(String(f).slice(0, 10) + 'T12:00:00Z') - hoy) / 864e5);\nconst fmt = (m, mon) => {\n  const n = Number(m || 0).toLocaleString('es-AR', { maximumFractionDigits: 0 });\n  return mon === 'ARS' ? `$ ${n} ARS` : mon === 'BRL' ? `R$ ${n}` : `USD ${n}`;\n};\nconst ref = () => `DMG-MEN-${hoyStr.replace(/-/g, '')}-${Math.random().toString(36).slice(2, 7).toUpperCase()}`;\n\nconst out = [];\nconst mora = [];\nconst bajas = [];\nfor (const s of subs) {\n  const idiomaS = ['es', 'pt', 'en'].includes(s.Idioma) ? s.Idioma : (s.Pais === 'BR' ? 'pt' : 'es');\n  const nombreS = (s.Nombre || s.Empresa || '').split(' ')[0] || { es: 'hola', pt: 'olá', en: 'hi' }[idiomaS];\n  // Bajas programadas que llegan a su fecha\n  if (s.Estado === 'Baja programada' && s.FechaBaja && dias(s.FechaBaja) <= 0) {\n    out.push({ json: { tipo: 'actualizar_sub', subId: s.id, config: C, subUpdate: { fields: { Estado: 'Baja' }, typecast: true } } });\n    bajas.push(`• ${s.Empresa || s.Nombre} (${s.ClienteId || 'sin CRM'}): desactivar sus flujos en n8n, exportar sus datos si los pidió y pausar el contenedor`);\n    continue;\n  }\n  // Encuesta de satisfacción a los N días del alta\n  if (s.Estado === 'Activa' && s.FechaAlta && !s.NPSFecha && dias(s.FechaAlta) === -C.dias_encuesta && s.Telefono) {\n    out.push({ json: { tipo: 'encuesta', to: `whatsapp:${s.Telefono}`, contentSid: C.plantilla_nps[idiomaS] || C.plantilla_nps.es,\n      waVars: JSON.stringify({ 1: nombreS }), config: C } });\n  }\n  if (!['Activa', 'Morosa', 'Suspendida'].includes(s.Estado) || !s.ProximoCobro || !s.MontoMensual) continue;\n  const d = dias(s.ProximoCobro);\n  const periodo = String(s.ProximoCobro).slice(0, 10);\n  const delPeriodo = pagos.filter(p => p.ContactoId === s.ContactoId && p.Concepto === 'Mensualidad' && String(p.Periodo || '') === periodo);\n  const pagado = delPeriodo.some(p => p.Estado === 'Aprobado');\n  const pendiente = delPeriodo.find(p => p.Estado === 'Pendiente');\n  if (pagado) continue;\n  const idioma = ['es', 'pt', 'en'].includes(s.Idioma) ? s.Idioma : (s.Pais === 'BR' ? 'pt' : 'es');\n  const nombre = (s.Nombre || s.Empresa || '').split(' ')[0] || { es: 'hola', pt: 'olá', en: 'hi' }[idioma];\n  const contentCobro = C.plantilla_cobro[idioma] || C.plantilla_cobro.es;\n  const contentRecordatorio = C.plantilla_recordatorio[idioma] || C.plantilla_recordatorio.es;\n  const monto = Number(s.MontoMensual);\n  const montoTxt = fmt(monto, s.Moneda);\n\n  if (!pendiente && d <= C.dias_aviso_previo) {\n    const proveedor = s.Proveedor || C.proveedor_por_moneda[s.Moneda] || 'dlocal';\n    const referencia = ref();\n    const descripcion = `DM Global · ${{ es: 'Mensualidad', pt: 'Mensalidade', en: 'Monthly fee' }[idioma]} ${periodo.slice(0, 7)} · plan ${s.Plan}`;\n    const notif = `${C.n8n_publico}/webhook/ventas-pagos?p=${proveedor === 'mercadopago' ? 'mp' : 'dlocal'}`;\n    out.push({ json: {\n      tipo: 'crear_cobro', proveedor,\n      mpBody: { type: 'online', processing_mode: 'manual', capture_mode: 'automatic_async', total_amount: monto.toFixed(2), external_reference: referencia, description: descripcion,\n        payer: s.Email ? { email: s.Email } : undefined, items: [{ title: descripcion, unit_price: monto.toFixed(2), quantity: 1 }], expiration_time: 'P10D',\n        config: { statement_descriptor: 'DMGLOBAL', online: { success_url: `${C.sitio}/gracias`, failure_url: `${C.sitio}/pago-pendiente`, pending_url: `${C.sitio}/pago-pendiente`, auto_return: 'approved' } } },\n      mpIdem: referencia,\n      dlocalBody: { currency: s.Moneda, amount: monto, country: s.Pais || 'AR', order_id: referencia, description: descripcion,\n        notification_url: notif, success_url: `${C.sitio}/gracias`, back_url: C.sitio },\n      pagoFields: { Referencia: referencia, ContactoId: s.ContactoId, ClienteId: s.ClienteId || '', Nombre: s.Nombre || '',\n        Telefono: s.Telefono || '', Email: s.Email || '', Concepto: 'Mensualidad', Plan: s.Plan, Periodo: periodo,\n        Monto: monto, Moneda: s.Moneda, Proveedor: proveedor, Estado: 'Pendiente', Vence: periodo },\n      to: s.Telefono ? `whatsapp:${s.Telefono}` : '', nombre, montoTxt, contentSid: contentCobro, config: C,\n    } });\n    continue;\n  }\n  if (pendiente && d <= 0) {\n    const atraso = -d;\n    if (C.recordatorios_dias.includes(atraso) && s.Telefono) {\n      out.push({ json: { tipo: 'recordatorio', to: `whatsapp:${s.Telefono}`, contentSid: contentRecordatorio, config: C,\n        waVars: JSON.stringify({ 1: nombre, 2: montoTxt, 3: pendiente.Link || C.sitio }) } });\n    }\n    if (atraso >= C.dias_morosa && s.Estado === 'Activa') {\n      out.push({ json: { tipo: 'actualizar_sub', subId: s.id, config: C,\n        subUpdate: { fields: { Estado: 'Morosa' }, typecast: true } } });\n    }\n    if (atraso >= C.dias_morosa) mora.push(`• ${s.Empresa || s.Nombre} · ${montoTxt} · ${atraso} días${atraso >= C.dias_sugerir_suspension ? ' · ⛔ sugerido suspender' : ''}`);\n  }\n}\n\n// ---- Reclamos abiertos ----\nlet reclamos = [];\ntry { for (const it of $('Leer reclamos abiertos').all()) for (const r of (it.json.records || [])) reclamos.push(r.fields || {}); } catch (e) { reclamos = []; }\n\n// ---- Caja ----\nconst mes = hoyStr.slice(0, 7);\nconst por = (arr, campo) => arr.reduce((a, p) => { a[p.Moneda] = (a[p.Moneda] || 0) + Number(p[campo] || 0); return a; }, {});\nconst linea = (obj) => Object.entries(obj).filter(([, v]) => v).map(([m, v]) => fmt(v, m)).join(' + ') || '0';\nconst cobradoMes = pagos.filter(p => p.Estado === 'Aprobado' && String(p.FechaPago || '').startsWith(mes));\nconst pendientes = pagos.filter(p => p.Estado === 'Pendiente');\nconst vencidos = pendientes.filter(p => p.Vence && dias(p.Vence) < 0);\nconst activas = subs.filter(s => ['Activa', 'Morosa'].includes(s.Estado));\nconst altasMes = cobradoMes.filter(p => p.Concepto === 'Implementación').length;\nconst cuenta = (e) => subs.filter(s => s.Estado === e).length;\n\nconst caja = `💰 Caja DM Global · ${hoyStr}\nCobrado en ${mes}: ${linea(por(cobradoMes, 'Monto'))}\n  · implementaciones: ${linea(por(cobradoMes.filter(p => p.Concepto !== 'Mensualidad'), 'Monto'))}\n  · mensualidades: ${linea(por(cobradoMes.filter(p => p.Concepto === 'Mensualidad'), 'Monto'))}\nPor cobrar: ${linea(por(pendientes, 'Monto'))} (${pendientes.length} links)\nVencido: ${linea(por(vencidos, 'Monto'))} (${vencidos.length})\nIngreso mensual recurrente: ${linea(por(activas, 'MontoMensual'))}\nReclamos abiertos: ${reclamos.filter(r => r.Estado !== 'Resuelto').length}\nClientes: ${cuenta('Activa')} activos · ${cuenta('Morosa')} morosos · ${cuenta('Suspendida')} suspendidos · ${cuenta('Pendiente de pago')} esperando pago · ${altasMes} altas este mes`;\n\nout.push({ json: { tipo: 'aviso', avisoTipo: 'caja', avisoTexto: caja, config: C } });\nif (bajas.length) out.push({ json: { tipo: 'aviso', avisoTipo: 'bajas', avisoTexto: `👋 Bajas que vencen hoy\\n${bajas.join('\\n')}`, config: C } });\n\n// Reclamos fuera de plazo\nconst ahoraIso = new Date().toISOString();\nconst vencidosSLA = reclamos.filter(r => r.Estado !== 'Resuelto' && r.VenceSLA && r.VenceSLA < ahoraIso);\nif (vencidosSLA.length) out.push({ json: { tipo: 'aviso', avisoTipo: 'reclamos', config: C,\n  avisoTexto: `🚨 Reclamos fuera de plazo (${vencidosSLA.length})\\n` + vencidosSLA.slice(0, 15).map(r => `• ${r.Ticket} · ${r.Prioridad} · ${r.Categoria} · ${r.Nombre || r.Telefono || ''} · ${r.Estado}`).join('\\n') } });\nif (mora.length) out.push({ json: { tipo: 'aviso', avisoTipo: 'mora', avisoTexto: `⏰ Cuentas atrasadas\\n${mora.join('\\n')}`, config: C } });\nreturn out;\n"
       },
-      "id": "b8a4b7c8-8b75-4159-90f8-3fce031f8e5f",
+      "id": "b636c739-211d-4bff-89f0-3332b8e9c3cd",
       "name": "Planificar",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -220,7 +220,7 @@
                 },
                 "conditions": [
                   {
-                    "id": "a0753aba-d7f2-4995-b46b-03a9d9030de0",
+                    "id": "423d2002-6892-4198-b151-462edc33ae0b",
                     "leftValue": "={{ $json.tipo }}",
                     "rightValue": "crear_cobro",
                     "operator": {
@@ -243,7 +243,7 @@
                 },
                 "conditions": [
                   {
-                    "id": "a9aaec7e-5195-4cd5-a619-e02a6b0d4a5c",
+                    "id": "70da5a97-dfe1-466c-b425-28928b0d8545",
                     "leftValue": "={{ $json.tipo }}",
                     "rightValue": "recordatorio",
                     "operator": {
@@ -266,7 +266,7 @@
                 },
                 "conditions": [
                   {
-                    "id": "e77a83d7-4441-44ca-9563-f1c892b7f1b5",
+                    "id": "a2d55726-5239-4e8d-a598-84f34353a168",
                     "leftValue": "={{ $json.tipo }}",
                     "rightValue": "actualizar_sub",
                     "operator": {
@@ -289,7 +289,7 @@
                 },
                 "conditions": [
                   {
-                    "id": "1de846c4-917f-4322-a34a-59791dbeb695",
+                    "id": "44dea4ca-6cd0-4f7c-8f24-d545376c526e",
                     "leftValue": "={{ $json.tipo }}",
                     "rightValue": "aviso",
                     "operator": {
@@ -312,7 +312,7 @@
                 },
                 "conditions": [
                   {
-                    "id": "8d67b7a2-7c3e-481f-bcf3-dfa81e92eb46",
+                    "id": "f0b7299e-7d0a-4458-ac26-208a904826b3",
                     "leftValue": "={{ $json.tipo }}",
                     "rightValue": "encuesta",
                     "operator": {
@@ -330,7 +330,7 @@
         },
         "options": {}
       },
-      "id": "0c6145f4-6b0b-4406-8a2a-72e55b5e1543",
+      "id": "2b845a52-04da-4a68-8a20-2cef9863abf7",
       "name": "Separar por tipo",
       "type": "n8n-nodes-base.switch",
       "typeVersion": 3,
@@ -352,7 +352,7 @@
                 },
                 "conditions": [
                   {
-                    "id": "031e62ce-f5d3-4f3d-afa3-881c6211f350",
+                    "id": "dc2cd6e4-2714-44eb-aec3-e8aed03e8b90",
                     "leftValue": "={{ $json.proveedor }}",
                     "rightValue": "mercadopago",
                     "operator": {
@@ -375,7 +375,7 @@
                 },
                 "conditions": [
                   {
-                    "id": "dc3b31ab-5866-40a5-bd63-739a86a7a7fe",
+                    "id": "288a2423-d3a4-4e1a-82e5-a52e1dc8dcf5",
                     "leftValue": "={{ $json.proveedor }}",
                     "rightValue": "dlocal",
                     "operator": {
@@ -393,7 +393,7 @@
         },
         "options": {}
       },
-      "id": "6b7e4f32-ec40-4c18-a758-8d093fb4921d",
+      "id": "b8426af0-496f-480a-909c-84f9c036d899",
       "name": "Proveedor",
       "type": "n8n-nodes-base.switch",
       "typeVersion": 3,
@@ -405,7 +405,7 @@
     {
       "parameters": {
         "method": "POST",
-        "url": "https://api.mercadopago.com/checkout/preferences",
+        "url": "https://api.mercadopago.com/v1/orders",
         "authentication": "genericCredentialType",
         "genericAuthType": "httpHeaderAuth",
         "sendBody": true,
@@ -418,9 +418,18 @@
               "batchInterval": 1100
             }
           }
+        },
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Idempotency-Key",
+              "value": "={{ $json.mpIdem }}"
+            }
+          ]
         }
       },
-      "id": "05d9e6ba-afa3-4f1c-ac40-2db77e63ce4a",
+      "id": "66029a5e-54da-42d1-bab8-91d89013a3bb",
       "name": "Link Mercado Pago",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
@@ -454,7 +463,7 @@
           }
         }
       },
-      "id": "49274811-6b43-4a53-b84a-e6aaf34fdee8",
+      "id": "5ec5fe13-8e32-4ecf-9bc4-eb48db9c2202",
       "name": "Link dLocal Go",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
@@ -472,10 +481,10 @@
     },
     {
       "parameters": {
-        "jsCode": "// Modo: una vez por cada item. Toma el link del proveedor y prepara el registro y el mensaje.\nconst base = $('Separar por tipo').item.json;   // item original de crear_cobro\nconst link = $json.init_point || $json.redirect_url || '';\nreturn { json: {\n  ok: !!link,\n  to: base.to,\n  pagosBody: { typecast: true, records: [{ fields: { ...base.pagoFields, Link: link, IdExterno: String($json.id || '') } }] },\n  contentSid: base.contentSid,\n  waVars: JSON.stringify({ 1: base.nombre, 2: base.montoTxt, 3: link || base.config.sitio }),\n  config: base.config,\n} };\n",
+        "jsCode": "// Modo: una vez por cada item. Toma el link del proveedor y prepara el registro y el mensaje.\nconst base = $('Separar por tipo').item.json;   // item original de crear_cobro\nconst link = $json.checkout_url || $json.init_point || $json.redirect_url || '';\nreturn { json: {\n  ok: !!link,\n  to: base.to,\n  pagosBody: { typecast: true, records: [{ fields: { ...base.pagoFields, Link: link, IdExterno: String($json.id || '') } }] },\n  contentSid: base.contentSid,\n  waVars: JSON.stringify({ 1: base.nombre, 2: base.montoTxt, 3: link || base.config.sitio }),\n  config: base.config,\n} };\n",
         "mode": "runOnceForEachItem"
       },
-      "id": "f626e1a9-a440-47d8-9cbe-824eaccaacf5",
+      "id": "db3785a7-c9ed-48fb-9433-79dfc47e7d01",
       "name": "Armar cobro",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -494,7 +503,7 @@
           },
           "conditions": [
             {
-              "id": "998b8b64-dc25-48ca-8699-59a8c557bb44",
+              "id": "90b25dae-7443-4697-a723-936b282b356c",
               "leftValue": "={{ $json.ok }}",
               "rightValue": "",
               "operator": {
@@ -508,7 +517,7 @@
         },
         "options": {}
       },
-      "id": "9a7bfb49-cfc0-4083-a97c-33eb60b887d1",
+      "id": "cbfd57b0-1245-46e9-9a0e-f35e5a27f9c4",
       "name": "¿Link ok?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2,
@@ -535,7 +544,7 @@
           }
         }
       },
-      "id": "b8b1cd97-95a1-4715-af08-7c7cfd32c44d",
+      "id": "8c2fee56-b737-4c4b-9fd6-a8a1fe0bc3b7",
       "name": "Guardar cobro",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
@@ -588,7 +597,7 @@
           }
         }
       },
-      "id": "92b3acce-df84-4871-a75a-344b49f3ed87",
+      "id": "ec34699c-d210-4659-b73b-75c26e8e2e8a",
       "name": "Enviar cobro al cliente",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
@@ -641,7 +650,7 @@
           }
         }
       },
-      "id": "1e9e1ac1-af55-4a3f-8708-3d0863016f94",
+      "id": "cd69312d-af4a-4916-8802-e0665546c3e0",
       "name": "Enviar recordatorio",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
@@ -694,7 +703,7 @@
           }
         }
       },
-      "id": "4d28e89d-c449-4f7b-87f6-3742cb87aa9f",
+      "id": "8ff3cc86-a05e-4a4d-a335-03836812bc2b",
       "name": "Enviar encuesta",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
@@ -728,7 +737,7 @@
           }
         }
       },
-      "id": "4b779e9b-3dd5-482c-9a75-f68977c48bcf",
+      "id": "19fd136c-0996-40e5-afdd-56d47d4bf4f2",
       "name": "Actualizar suscripción",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
@@ -748,7 +757,7 @@
       "parameters": {
         "jsCode": "// Reparte un aviso entre las personas del equipo que reciben ese tipo de aviso.\n// Espera en el item: avisoTexto, avisoTipo. Usa la lista \"equipo\" del CONFIG.\nconst C = $('CONFIG').first().json.config;\nconst out = [];\nfor (const it of $input.all()) {\n  const { avisoTexto, avisoTipo } = it.json;\n  if (!avisoTexto) continue;\n  for (const p of (C.equipo || [])) {\n    if (!p.whatsapp || !(p.recibe || []).includes(avisoTipo)) continue;\n    out.push({ json: { to: p.whatsapp, body: String(avisoTexto).slice(0, 1550), config: C } });\n  }\n}\nreturn out;\n"
       },
-      "id": "4c1eaad0-bd24-459b-b2f2-2b19bcd81a14",
+      "id": "ea7ec7a5-f280-463a-8cfb-9d6599906b25",
       "name": "Avisos al equipo",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -790,7 +799,7 @@
           }
         }
       },
-      "id": "71ca6112-00b6-47ce-8877-5ae65a38c197",
+      "id": "92276bce-1dd5-4d52-bed8-18de77cfe162",
       "name": "Enviar aviso",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
