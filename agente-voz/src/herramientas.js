@@ -1,6 +1,6 @@
 // Herramientas del agente de voz. La IA decide cuándo usarlas; los precios, la disponibilidad,
 // las reglas de cambio y los cobros los resuelve este código, nunca la IA.
-import { Type } from '@google/genai';
+const Type = { OBJECT: 'OBJECT', STRING: 'STRING' };
 import { localADate, dateALocal, hoyLocal, sumarDias, textoHablado } from './tiempo.js';
 import { resumirHuecos } from './agenda/horarios.js';
 import { mismoTelefono, soloDigitos } from './almacen.js';

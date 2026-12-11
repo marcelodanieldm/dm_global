@@ -1,5 +1,5 @@
 // Una conversación de voz (llamada o botón web) conectada a Gemini Live.
-import { GoogleGenAI, Modality } from '@google/genai';
+import WebSocket from 'ws';
 import { instrucciones } from './prompt.js';
 import { DECLARACIONES, Herramientas } from './herramientas.js';
 import { crearAgenda } from './agenda/index.js';
@@ -15,10 +15,40 @@ export function olvidarAgenda(id) { agendas.delete(id); }
 
 export const MODELO_POR_DEFECTO = 'gemini-3.8-live';
 
-/** Conexión real a Gemini. En las pruebas se reemplaza por una simulada. */
+/**
+ * Conexión directa a Gemini Live por WebSocket (protocolo BidiGenerateContent).
+ * Se hace sin la librería de Google porque su versión 3.9 arma mal la dirección (doble barra → 404).
+ */
 export async function conectarGemini({ apiKey, model, config, callbacks }) {
-  const ai = new GoogleGenAI({ apiKey });
-  return ai.live.connect({ model, config, callbacks });
+  const url = `wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent?key=${encodeURIComponent(apiKey)}`;
+  const { responseModalities, speechConfig, systemInstruction, ...resto } = config;
+  const setup = {
+    model: model.startsWith('models/') ? model : `models/${model}`,
+    generationConfig: { responseModalities, ...(speechConfig ? { speechConfig } : {}) },
+    ...(systemInstruction ? { systemInstruction: { parts: [{ text: systemInstruction }] } } : {}),
+    ...resto,
+  };
+  const ws = new WebSocket(url);
+  return new Promise((ok, mal) => {
+    let listo = false;
+    const sesion = {
+      sendRealtimeInput: m => { if (ws.readyState === 1) ws.send(JSON.stringify({ realtimeInput: m })); },
+      sendToolResponse: m => { if (ws.readyState === 1) ws.send(JSON.stringify({ toolResponse: m })); },
+      close: () => { try { ws.close(1000); } catch { /* ya cerrada */ } },
+    };
+    ws.on('open', () => { ws.send(JSON.stringify({ setup })); callbacks.onopen?.(); });
+    ws.on('message', data => {
+      let m; try { m = JSON.parse(data.toString()); } catch { return; }
+      if (m.setupComplete && !listo) { listo = true; ok(sesion); return; }
+      callbacks.onmessage?.(m);
+    });
+    ws.on('error', e => { callbacks.onerror?.(e); if (!listo) mal(e); });
+    ws.on('close', (code, razon) => {
+      const e = { code, reason: razon?.toString() };
+      if (!listo) mal(new Error(`Gemini cerró antes de empezar: ${code} ${e.reason}`));
+      else callbacks.onclose?.(e);
+    });
+  });
 }
 
 /** Punto de reemplazo para pruebas de punta a punta. */
@@ -52,7 +82,7 @@ export class SesionVoz {
   config() {
     const n = this.negocio;
     const cfg = {
-      responseModalities: [Modality.AUDIO],
+      responseModalities: ['AUDIO'],
       systemInstruction: instrucciones({ negocio: n, canal: this.o.canal, llamante: this.o.llamante }),
       tools: [{ functionDeclarations: DECLARACIONES }],
       speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: n.agente?.voz || 'Kore' } } },
