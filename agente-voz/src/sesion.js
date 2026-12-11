@@ -158,6 +158,8 @@ export class SesionVoz {
   }
 
   anotar(quien, texto) {
+    texto = String(texto).replace(/<no speech>|\{pause\}|<noise>/gi, '');
+    if (!texto.trim()) return;
     const ultimo = this.transcripcion[this.transcripcion.length - 1];
     if (ultimo && ultimo.quien === quien) ultimo.texto += texto;
     else this.transcripcion.push({ quien, texto });
