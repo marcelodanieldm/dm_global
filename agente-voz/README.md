@@ -128,6 +128,15 @@ También se puede construir con el `Dockerfile` incluido.
 - El botón probado en Chrome con micrófono simulado: captura la voz, reproduce la respuesta, muestra la conversación y el botón de pago.
 - **Probado en producción con Gemini real** (11/12/2026, voz.dmglobal.tech): una clienta simulada con voz generada pidió precio de la limpieza facial y turno el martes a la tarde; Sofía dio el precio y dos horarios, reservó con nombre y teléfono dictados y dio el código; después lo pasó al miércoles a la mañana, reservó un peeling (servicio con pago previo), lo canceló a pedido y cortó sola al despedirse.
 
+## Página de promoción
+
+- **https://voz.dmglobal.tech** (raíz del mismo servidor): página en español, inglés y portugués con la estética de dmglobal.tech. Incluye qué hace, la demo en vivo de Sofía, cómo funciona, quién acompaña (Angie y Olivia), para qué negocios, precios y preguntas frecuentes.
+- Idioma: `?lang=es|en|pt`, después lo último elegido y, si no, el del navegador. Moneda: según la zona horaria del visitante (Argentina → ARS, Brasil → BRL, resto → USD), con selector manual.
+- Precios publicados: **Voz Web** USD 190 · $ 309.000 · R$ 990 de implementación y USD 39 · $ 64.900 · R$ 199 al mes; **Voz Total** USD 390 · $ 639.000 · R$ 1.990 y USD 79 · $ 128.900 · R$ 399 al mes (número y minutos de Twilio aparte). Lanzamiento: 50% en la implementación y primer mes sin cargo para los primeros 10 negocios. Garantía de 30 días.
+- Contacto: chat con Angie dentro de la página (el servidor lo pasa a `n8n.dmglobal.tech/webhook/ventas-agente` por la ruta `/angie`, porque ese webhook solo acepta navegadores desde dmglobal.tech) y email a hola@dmglobal.tech, que también responde Angie. El primer mensaje del chat lleva la marca "[Desde la página del agente de voz…]" para que Angie sepa de dónde viene.
+- Ojo: para n8n todos los mensajes de esta página llegan desde la IP del servidor, así que el límite por IP de Angie se comparte entre visitantes (el servidor ya limita a 25 mensajes cada 10 minutos por visitante).
+- Archivo: `public/promo.html`. Si se cambian precios, hay que cambiarlos en la página (`PRECIOS` y textos) y en Angie.
+
 ## Estado de la instalación (11/12/2026)
 
 - En marcha en **https://voz.dmglobal.tech** (proyecto `dmglobal-voz` del Docker Manager, detrás de Traefik con HTTPS). Prueba: https://voz.dmglobal.tech/demo/demo
