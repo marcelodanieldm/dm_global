@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 // Mensajes fuera de la llamada: link de pago al cliente, avisos al negocio y eventos a n8n.
 // Todo es opcional: si el negocio no configura Twilio ni n8n, el asistente sigue funcionando.
 
@@ -37,15 +38,34 @@ export async function enviarLinkAlCliente({ negocio, turno, link, texto }) {
   return { enviado: true, canal: 'sms' };
 }
 
-/** Email desde hola@dmglobal.tech: el servidor lo pasa a n8n (flujo VOZ-02), que lo envía con la casilla de DM Global. */
+/**
+ * Email desde hola@dmglobal.tech, enviado por n8n (flujo VOZ-02) con la casilla de DM Global.
+ * Para que nadie pueda usar ese flujo para mandar spam, a n8n solo le llega un código de un solo uso:
+ * n8n busca el email en GET /correo/:codigo de este servidor y recién ahí lo envía.
+ */
+const bandeja = new Map(); // codigo -> { email, vence }
+
+export function retirarEmail(codigo) {
+  const e = bandeja.get(codigo);
+  bandeja.delete(codigo);
+  if (!e || e.vence < Date.now()) return null;
+  return e.email;
+}
+
 export async function enviarEmail({ para, asunto, texto: cuerpo, responderA }) {
   const url = process.env.VOZ_AVISOS_URL;
   if (!url || !para) return false;
+  for (const [k, v] of bandeja) if (v.vence < Date.now()) bandeja.delete(k);
+  const codigo = crypto.randomBytes(24).toString('base64url');
+  bandeja.set(codigo, {
+    vence: Date.now() + 15 * 60000,
+    email: { para, asunto, texto: cuerpo, responder_a: responderA || process.env.EMAIL_EQUIPO || 'hola@dmglobal.tech' },
+  });
   try {
     const r = await fetch(url, {
       method: 'POST', headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ tipo: 'email', para, asunto, texto: cuerpo, responder_a: responderA || process.env.EMAIL_EQUIPO || 'hola@dmglobal.tech' }),
-      signal: AbortSignal.timeout(10000),
+      body: JSON.stringify({ codigo, servidor: process.env.PUBLIC_URL || '' }),
+      signal: AbortSignal.timeout(15000),
     });
     return r.ok;
   } catch (e) {

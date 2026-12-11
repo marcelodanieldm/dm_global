@@ -1,0 +1,51 @@
+{
+  "name": "VOZ-02 · Emails del agente de voz (Olivia)",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "voz-avisos",
+        "responseMode": "onReceived",
+        "options": {}
+      },
+      "id": "a1f0c0de-0001-4a00-9000-000000000001",
+      "name": "Aviso del servidor de voz",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [0, 0],
+      "webhookId": "voz-avisos"
+    },
+    {
+      "parameters": {
+        "url": "={{ 'https://voz.dmglobal.tech/correo/' + encodeURIComponent(String($json.body.codigo || '').replace(/[^\\w-]/g, '')) }}",
+        "options": { "timeout": 10000 }
+      },
+      "id": "a1f0c0de-0002-4a00-9000-000000000002",
+      "name": "Buscar el email (código de un solo uso)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [240, 0]
+    },
+    {
+      "parameters": {
+        "fromEmail": "Olivia · DM Global <hola@dmglobal.tech>",
+        "toEmail": "={{ $json.para }}",
+        "subject": "={{ $json.asunto }}",
+        "emailFormat": "text",
+        "text": "={{ $json.texto }}",
+        "options": { "replyTo": "={{ $json.responder_a }}", "appendAttribution": false }
+      },
+      "id": "a1f0c0de-0003-4a00-9000-000000000003",
+      "name": "Enviar desde hola@",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [480, 0]
+    }
+  ],
+  "connections": {
+    "Aviso del servidor de voz": { "main": [[{ "node": "Buscar el email (código de un solo uso)", "type": "main", "index": 0 }]] },
+    "Buscar el email (código de un solo uso)": { "main": [[{ "node": "Enviar desde hola@", "type": "main", "index": 0 }]] }
+  },
+  "settings": { "executionOrder": "v1", "saveDataSuccessExecution": "none", "saveManualExecutions": false },
+  "pinData": {}
+}

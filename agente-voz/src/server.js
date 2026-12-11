@@ -13,7 +13,7 @@ import { verificarPago } from './pagos/index.js';
 import { aplicarPago } from './herramientas.js';
 import { almacenDe } from './almacen.js';
 import { crearSolicitud, solicitud, marcarAprobada, emailsAlta, emailActivacion } from './alta.js';
-import { enviarEmail } from './avisos.js';
+import { enviarEmail, retirarEmail } from './avisos.js';
 
 const RAIZ = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const PUERTO = Number(process.env.PORT || 8080);
@@ -103,6 +103,17 @@ const servidor = http.createServer(async (req, res) => {
     }
 
     if (req.method === 'POST' && url.pathname === '/angie') return await puenteAngie(req, res);
+
+    const correo = /^\/correo\/([\w-]{20,})$/.exec(url.pathname);
+    if (correo && req.method === 'GET') {
+      const e = retirarEmail(correo[1]);
+      return e ? responder(res, 200, e) : responder(res, 404, { error: 'no existe o ya se envió' });
+    }
+
+    const n8nJson = /^\/n8n\/(VOZ-\d\d-[\w-]+\.json)$/.exec(url.pathname);
+    if (n8nJson && fs.existsSync(path.join(RAIZ, 'n8n', n8nJson[1]))) {
+      return responder(res, 200, fs.readFileSync(path.join(RAIZ, 'n8n', n8nJson[1])), 'application/json; charset=utf-8');
+    }
 
     if (url.pathname === '/alta' && req.method === 'GET') {
       const html = fs.readFileSync(path.join(RAIZ, 'public', 'alta.html'));

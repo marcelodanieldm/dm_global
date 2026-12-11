@@ -55,7 +55,14 @@ before(async () => {
   globalThis.fetch = async (url, op) => {
     const u = String(url);
     if (u.startsWith(BASE)) return fetchReal(url, op);
-    if (u.includes('/webhook/voz-avisos')) { emails.push(JSON.parse(op.body)); return new Response('{}', { status: 200 }); }
+    if (u.includes('/webhook/voz-avisos')) {
+      const { codigo } = JSON.parse(op.body);
+      const e = await (await fetchReal(`${BASE}/correo/${codigo}`)).json();
+      const otra = await fetchReal(`${BASE}/correo/${codigo}`);
+      assert.equal(otra.status, 404, 'el código se usa una sola vez');
+      emails.push(e);
+      return new Response('{}', { status: 200 });
+    }
     if (u.includes('/webhook/ventas-agente')) {
       const b = new URLSearchParams(op.body.toString());
       return new Response(JSON.stringify({ reply: `Angie recibió: ${b.get('mensaje')} (${b.get('idioma')})` }), { status: 200 });
