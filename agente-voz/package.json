@@ -1,0 +1,18 @@
+{
+  "name": "dmglobal-agente-voz",
+  "version": "1.0.0",
+  "description": "Agente de voz de DM Global: consultas, selección de servicios, pagos y agenda por teléfono y por la web, con Gemini Live (plan gratuito).",
+  "type": "module",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "test": "NODE_ENV=test node --test test/*.test.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "@google/genai": "^3.9.0",
+    "ws": "^8.23.2"
+  }
+}

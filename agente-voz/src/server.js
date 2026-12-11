@@ -1,0 +1,385 @@
+// Servidor del agente de voz: botón web, llamadas telefónicas (Twilio) y avisos de pago.
+import http from 'node:http';
+import fs from 'node:fs';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import { fileURLToPath } from 'node:url';
+import { WebSocketServer } from 'ws';
+import { negocio as buscarNegocio, negocioPorTelefono, negocios, cargarNegocios, validarNegocio } from './config.js';
+import { SesionVoz, agendaDe } from './sesion.js';
+import { telefonoAGemini, geminiATelefono } from './audio.js';
+import { escaparXml, avisarNegocio, emitirEvento } from './avisos.js';
+import { verificarPago } from './pagos/index.js';
+import { aplicarPago } from './herramientas.js';
+import { almacenDe } from './almacen.js';
+
+const RAIZ = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
+const PUERTO = Number(process.env.PORT || 8080);
+const PUBLIC_URL = (process.env.PUBLIC_URL || `http://localhost:${PUERTO}`).replace(/\/$/, '');
+const WSS_URL = PUBLIC_URL.replace(/^http/, 'ws');
+
+const activas = new Map(); // negocioId -> Set<SesionVoz>
+const tokensTwilio = new Map(); // token -> {negocioId, desde, callSid, vence}
+const transferencias = new Map(); // callSid -> numero
+const intentosIp = new Map(); // ip -> [timestamps]
+
+// ---------- utilidades HTTP ----------
+
+function leerCuerpo(req, limite = 1e6) {
+  return new Promise((ok, mal) => {
+    let datos = '';
+    req.on('data', c => { datos += c; if (datos.length > limite) { mal(new Error('cuerpo muy grande')); req.destroy(); } });
+    req.on('end', () => ok(datos));
+    req.on('error', mal);
+  });
+}
+
+function parsear(texto, tipo = '') {
+  if (!texto) return {};
+  if (tipo.includes('json')) { try { return JSON.parse(texto); } catch { return {}; } }
+  return Object.fromEntries(new URLSearchParams(texto));
+}
+
+function responder(res, codigo, cuerpo, tipo = 'application/json; charset=utf-8', extra = {}) {
+  res.writeHead(codigo, { 'content-type': tipo, ...extra });
+  res.end(typeof cuerpo === 'string' || Buffer.isBuffer(cuerpo) ? cuerpo : JSON.stringify(cuerpo));
+}
+
+function ipDe(req) {
+  return String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
+}
+
+/** Firma de Twilio: HMAC-SHA1(url + parámetros ordenados) en base64. */
+export function firmaTwilio(token, url, params) {
+  const base = url + Object.keys(params).sort().map(k => k + params[k]).join('');
+  return crypto.createHmac('sha1', token).update(Buffer.from(base, 'utf8')).digest('base64');
+}
+
+function firmaValida(req, n, params) {
+  const token = n?.mensajes?.auth_token || process.env.TWILIO_AUTH_TOKEN;
+  if (!token) return true; // sin token cargado no se puede validar (solo pruebas)
+  const firma = req.headers['x-twilio-signature'] || '';
+  const esperada = firmaTwilio(token, PUBLIC_URL + req.url, params);
+  return firma.length === esperada.length && crypto.timingSafeEqual(Buffer.from(firma), Buffer.from(esperada));
+}
+
+function cupoDisponible(n) {
+  const max = n.agente?.max_simultaneas ?? 3;
+  return (activas.get(n.id)?.size || 0) < max;
+}
+
+function registrarActiva(n, s) {
+  if (!activas.has(n.id)) activas.set(n.id, new Set());
+  activas.get(n.id).add(s);
+}
+
+function soltarActiva(n, s) { activas.get(n.id)?.delete(s); }
+
+function limiteIp(ip, max = 6, ventanaMs = 10 * 60000) {
+  const ahora = Date.now();
+  const lista = (intentosIp.get(ip) || []).filter(t => ahora - t < ventanaMs);
+  if (lista.length >= max) return false;
+  lista.push(ahora);
+  intentosIp.set(ip, lista);
+  return true;
+}
+
+// ---------- rutas HTTP ----------
+
+const servidor = http.createServer(async (req, res) => {
+  const url = new URL(req.url, PUBLIC_URL);
+  try {
+    if (req.method === 'OPTIONS') return responder(res, 204, '', 'text/plain', cors());
+
+    if (url.pathname === '/salud') {
+      return responder(res, 200, { ok: true, negocios: negocios().map(n => n.id), llamadas_activas: [...activas.values()].reduce((a, s) => a + s.size, 0) });
+    }
+
+    if (url.pathname === '/widget.js') {
+      const js = fs.readFileSync(path.join(RAIZ, 'public', 'widget.js'));
+      return responder(res, 200, js, 'application/javascript; charset=utf-8', { ...cors(), 'cache-control': 'public, max-age=300' });
+    }
+
+    const demo = /^\/demo\/([a-z0-9-]+)$/.exec(url.pathname);
+    if (demo) {
+      const n = buscarNegocio(demo[1]);
+      if (!n) return responder(res, 404, 'No existe', 'text/plain; charset=utf-8');
+      const html = fs.readFileSync(path.join(RAIZ, 'public', 'demo.html'), 'utf8')
+        .replaceAll('{{NEGOCIO_ID}}', n.id).replaceAll('{{NEGOCIO_NOMBRE}}', escaparXml(n.nombre))
+        .replaceAll('{{AGENTE}}', escaparXml(n.agente?.nombre || 'Asistente')).replaceAll('{{SERVIDOR}}', PUBLIC_URL);
+      return responder(res, 200, html, 'text/html; charset=utf-8');
+    }
+
+    const admin = /^\/admin\/clientes(?:\/([a-z0-9-]+))?$/.exec(url.pathname);
+    if (admin) return await administrar(req, res, admin[1]);
+
+    if (req.method === 'POST' && url.pathname === '/twilio/voz') return await twilioVoz(req, res, url);
+    if (req.method === 'POST' && url.pathname === '/twilio/despues') return await twilioDespues(req, res);
+
+    const pago = /^\/pagos\/(mp|dlocal)\/([a-z0-9-]+)$/.exec(url.pathname);
+    if (pago && req.method === 'POST') return await notificacionPago(req, res, url, pago[1], pago[2]);
+
+    return responder(res, 404, { error: 'no encontrado' });
+  } catch (e) {
+    console.error(`[http] ${req.method} ${url.pathname}: ${e.stack || e.message}`);
+    if (!res.headersSent) responder(res, 500, { error: 'error interno' });
+  }
+});
+
+// ---------- administración (la usa Olivia desde n8n para dar de alta, cambiar o pausar clientes) ----------
+
+const CLAVES_SECRETAS = /token|secret|key|clave|password|private/i;
+function enmascarar(v, k = '') {
+  if (typeof v === 'string') return CLAVES_SECRETAS.test(k) && v && !v.startsWith('${') ? v.slice(0, 4) + '…' : v;
+  if (Array.isArray(v)) return v.map(x => enmascarar(x, k));
+  if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).map(([kk, x]) => [kk, enmascarar(x, kk)]));
+  return v;
+}
+
+async function administrar(req, res, id) {
+  const token = process.env.ADMIN_TOKEN;
+  const enviado = String(req.headers.authorization || '').replace(/^Bearer\s+/i, '');
+  if (!token || token.length < 24 || enviado.length !== token.length || !crypto.timingSafeEqual(Buffer.from(enviado), Buffer.from(token))) {
+    return responder(res, 401, { error: 'no autorizado' });
+  }
+  const dir = process.env.CLIENTES_DIR || 'clientes';
+  if (req.method === 'GET' && !id) return responder(res, 200, { clientes: negocios().map(n => ({ id: n.id, nombre: n.nombre, agenda: n.agenda?.tipo, telefono: n.telefono?.numero || null })) });
+  if (!id) return responder(res, 405, { error: 'método no permitido' });
+  const archivo = path.join(dir, `${id}.json`);
+  if (req.method === 'GET') {
+    if (!fs.existsSync(archivo)) return responder(res, 404, { error: 'no existe' });
+    return responder(res, 200, enmascarar(JSON.parse(fs.readFileSync(archivo, 'utf8'))));
+  }
+  if (req.method === 'PUT') {
+    let n;
+    try { n = JSON.parse(await leerCuerpo(req, 200000)); } catch { return responder(res, 400, { error: 'JSON inválido' }); }
+    n.id = id;
+    const errores = validarNegocio(n, `${id}.json`);
+    if (errores.length) return responder(res, 422, { error: 'configuración incompleta', faltan: errores });
+    fs.mkdirSync(dir, { recursive: true });
+    if (fs.existsSync(archivo)) fs.copyFileSync(archivo, `${archivo}.anterior`);
+    fs.writeFileSync(`${archivo}.tmp`, JSON.stringify(n, null, 2));
+    fs.renameSync(`${archivo}.tmp`, archivo);
+    cargarNegocios();
+    return responder(res, 200, { ok: true, id, demo: `${PUBLIC_URL}/demo/${id}`, widget: `<script src="${PUBLIC_URL}/widget.js" data-negocio="${id}" async></script>`, twilio_webhook: `${PUBLIC_URL}/twilio/voz?negocio=${id}` });
+  }
+  if (req.method === 'DELETE') {
+    if (!fs.existsSync(archivo)) return responder(res, 404, { error: 'no existe' });
+    const n = JSON.parse(fs.readFileSync(archivo, 'utf8'));
+    n.activo = false; // se pausa; los turnos y llamadas quedan guardados
+    fs.writeFileSync(archivo, JSON.stringify(n, null, 2));
+    cargarNegocios();
+    return responder(res, 200, { ok: true, id, activo: false });
+  }
+  return responder(res, 405, { error: 'método no permitido' });
+}
+
+function cors() {
+  return { 'access-control-allow-origin': '*', 'access-control-allow-methods': 'GET, POST, OPTIONS', 'access-control-allow-headers': 'content-type' };
+}
+
+function twiml(cuerpo) {
+  return `<?xml version="1.0" encoding="UTF-8"?><Response>${cuerpo}</Response>`;
+}
+
+async function twilioVoz(req, res, url) {
+  const params = parsear(await leerCuerpo(req), req.headers['content-type']);
+  const n = buscarNegocio(url.searchParams.get('negocio')) || negocioPorTelefono(params.To);
+  if (!n) return responder(res, 200, twiml('<Say language="es-MX">Este número no está configurado.</Say><Hangup/>'), 'text/xml');
+  if (!firmaValida(req, n, params)) return responder(res, 403, 'firma inválida', 'text/plain');
+  if (!cupoDisponible(n)) {
+    const msg = n.telefono?.mensaje_ocupado || 'En este momento todas nuestras líneas están ocupadas. Por favor, volvé a llamar en unos minutos.';
+    return responder(res, 200, twiml(`<Say language="es-MX">${escaparXml(msg)}</Say><Hangup/>`), 'text/xml');
+  }
+  const token = crypto.randomBytes(18).toString('base64url');
+  tokensTwilio.set(token, { negocioId: n.id, desde: params.From, callSid: params.CallSid, vence: Date.now() + 120000 });
+  const cuerpo = `<Connect><Stream url="${escaparXml(`${WSS_URL}/twilio/stream`)}">`
+    + `<Parameter name="token" value="${token}"/></Stream></Connect>`
+    + `<Redirect method="POST">${escaparXml(`${PUBLIC_URL}/twilio/despues?negocio=${n.id}`)}</Redirect>`;
+  return responder(res, 200, twiml(cuerpo), 'text/xml');
+}
+
+async function twilioDespues(req, res) {
+  const params = parsear(await leerCuerpo(req), req.headers['content-type']);
+  const numero = transferencias.get(params.CallSid);
+  transferencias.delete(params.CallSid);
+  if (numero) return responder(res, 200, twiml(`<Dial timeout="25">${escaparXml(numero)}</Dial>`), 'text/xml');
+  return responder(res, 200, twiml('<Hangup/>'), 'text/xml');
+}
+
+async function notificacionPago(req, res, url, tipo, negocioId) {
+  const cuerpo = parsear(await leerCuerpo(req), req.headers['content-type'] || 'application/json');
+  responder(res, 200, { ok: true }); // contestar rápido; se verifica después
+  const n = buscarNegocio(negocioId);
+  if (!n) return;
+  let id;
+  if (tipo === 'mp') {
+    const tema = cuerpo.type || cuerpo.topic || url.searchParams.get('type') || url.searchParams.get('topic');
+    if (tema && tema !== 'payment') return;
+    id = cuerpo.data?.id || url.searchParams.get('data.id') || url.searchParams.get('id');
+  } else {
+    id = cuerpo.payment_id || cuerpo.id || url.searchParams.get('payment_id');
+  }
+  if (!id) return;
+  try {
+    const v = await verificarPago({ negocio: n, proveedor: tipo === 'mp' ? 'mercadopago' : 'dlocal', id });
+    if (!v.codigo) return;
+    await aplicarPago({ negocio: n, almacen: almacenDe(n.id), agenda: agendaDe(n), codigo: v.codigo, estado: v.estado, ref: v.ref, monto: v.monto });
+  } catch (e) {
+    console.error(`[${negocioId}] notificación de pago ${tipo} ${id}: ${e.message}`);
+  }
+}
+
+// ---------- WebSockets ----------
+
+const wssWeb = new WebSocketServer({ noServer: true, maxPayload: 256 * 1024 });
+const wssTwilio = new WebSocketServer({ noServer: true, maxPayload: 256 * 1024 });
+
+servidor.on('upgrade', (req, socket, head) => {
+  const url = new URL(req.url, PUBLIC_URL);
+  const web = /^\/web\/([a-z0-9-]+)$/.exec(url.pathname);
+  if (web) return wssWeb.handleUpgrade(req, socket, head, ws => conexionWeb(ws, req, web[1]));
+  if (url.pathname === '/twilio/stream') return wssTwilio.handleUpgrade(req, socket, head, ws => conexionTwilio(ws));
+  socket.destroy();
+});
+
+function origenPermitido(n, origen) {
+  if (!origen) return false;
+  if (origen === PUBLIC_URL) return true;
+  const lista = n.web?.origenes_permitidos;
+  if (!lista || !lista.length) return true;
+  return lista.some(o => o === origen || (o.startsWith('*.') && origen.endsWith(o.slice(1))));
+}
+
+function conexionWeb(ws, req, negocioId) {
+  const n = buscarNegocio(negocioId);
+  const enviar = obj => { if (ws.readyState === 1) ws.send(JSON.stringify(obj)); };
+  if (!n || n.web?.activo === false) { enviar({ tipo: 'error', mensaje: 'Asistente no disponible' }); return ws.close(); }
+  if (!origenPermitido(n, req.headers.origin)) { enviar({ tipo: 'error', mensaje: 'Sitio no autorizado' }); return ws.close(); }
+  if (!limiteIp(ipDe(req), n.web?.max_por_ip ?? 6)) { enviar({ tipo: 'error', mensaje: 'Demasiadas conversaciones seguidas. Probá en unos minutos.' }); return ws.close(); }
+  if (!cupoDisponible(n)) { enviar({ tipo: 'error', mensaje: 'El asistente está ocupado. Probá en un minuto.' }); return ws.close(); }
+
+  let sesion = null;
+  const terminar = () => { if (sesion) { soltarActiva(n, sesion); sesion.cerrar('cliente_colgo'); } };
+  ws.on('message', async (data, esBinario) => {
+    if (esBinario) { sesion?.recibirAudio(Buffer.from(data).toString('base64')); return; }
+    let m; try { m = JSON.parse(data.toString()); } catch { return; }
+    if (m.tipo === 'hola' && !sesion) {
+      sesion = new SesionVoz({
+        negocio: n, canal: 'web', baseUrl: PUBLIC_URL,
+        alAudio: b64 => { if (ws.readyState === 1) ws.send(Buffer.from(b64, 'base64'), { binary: true }); },
+        alEvento: ev => enviar(ev),
+        alTerminar: () => {
+          enviar({ tipo: 'colgar' }); // el navegador termina de reproducir la despedida y corta
+          setTimeout(() => sesion?.cerrar('fin'), 20000).unref(); // por si el navegador no corta
+        },
+        alCerrada: () => { soltarActiva(n, sesion); setTimeout(() => ws.close(), 1500).unref(); },
+      });
+      registrarActiva(n, sesion);
+      try {
+        await sesion.iniciar();
+        enviar({ tipo: 'listo', agente: n.agente?.nombre || 'Asistente' });
+      } catch (e) {
+        console.error(`[${n.id}] no se pudo iniciar: ${e.message}`);
+        enviar({ tipo: 'error', mensaje: 'No pude conectarme. Probá de nuevo en un momento.' });
+        soltarActiva(n, sesion); ws.close();
+      }
+    } else if (m.tipo === 'colgar') {
+      terminar();
+    }
+  });
+  ws.on('close', terminar);
+}
+
+function conexionTwilio(ws) {
+  let sesion = null, n = null, streamSid = null, callSid = null;
+  const enviar = obj => { if (ws.readyState === 1) ws.send(JSON.stringify(obj)); };
+  let accionPendiente = null;
+
+  ws.on('message', async data => {
+    let m; try { m = JSON.parse(data.toString()); } catch { return; }
+    if (m.event === 'start') {
+      streamSid = m.start.streamSid;
+      callSid = m.start.callSid;
+      const tk = tokensTwilio.get(m.start.customParameters?.token);
+      tokensTwilio.delete(m.start.customParameters?.token);
+      if (!tk || tk.vence < Date.now()) { console.error('[twilio] stream sin token válido'); return ws.close(); }
+      n = buscarNegocio(tk.negocioId);
+      if (!n) return ws.close();
+      sesion = new SesionVoz({
+        negocio: n, canal: 'telefono', llamante: tk.desde, callSid, baseUrl: PUBLIC_URL,
+        alAudio: b64 => enviar({ event: 'media', streamSid, media: { payload: geminiATelefono(b64) } }),
+        alEvento: ev => { if (ev.tipo === 'interrumpido') enviar({ event: 'clear', streamSid }); },
+        alTerminar: accion => {
+          // esperar a que el teléfono termine de reproducir la despedida (Twilio devuelve la "mark")
+          accionPendiente = accion;
+          enviar({ event: 'mark', streamSid, mark: { name: 'fin' } });
+          setTimeout(() => ejecutarFinal(), 15000).unref();
+        },
+        alCerrada: () => { soltarActiva(n, sesion); if (ws.readyState === 1) ws.close(); },
+      });
+      registrarActiva(n, sesion);
+      try {
+        await sesion.iniciar();
+      } catch (e) {
+        console.error(`[${n.id}] no se pudo iniciar la llamada: ${e.message}`);
+        avisarNegocio(n, `⚠️ El asistente de voz no pudo atender una llamada de ${tk.desde}: ${e.message}`);
+        soltarActiva(n, sesion); ws.close();
+      }
+    } else if (m.event === 'media' && sesion) {
+      if (m.media.track && m.media.track !== 'inbound') return;
+      sesion.recibirAudio(telefonoAGemini(m.media.payload));
+    } else if (m.event === 'mark' && m.mark?.name === 'fin') {
+      ejecutarFinal();
+    } else if (m.event === 'stop') {
+      sesion?.cerrar('cliente_colgo');
+    }
+  });
+
+  function ejecutarFinal() {
+    if (!accionPendiente) return;
+    const a = accionPendiente;
+    accionPendiente = null;
+    if (a?.transferir && callSid) {
+      transferencias.set(callSid, a.transferir);
+      emitirEvento(n, 'llamada_transferida', { callSid, numero: a.transferir });
+    }
+    sesion?.cerrar(a?.transferir ? 'transferida' : 'fin');
+    ws.close(); // Twilio sigue con el <Redirect> → /twilio/despues (corta o transfiere)
+  }
+
+  ws.on('close', () => { if (sesion) { soltarActiva(n, sesion); sesion.cerrar('cliente_colgo'); } });
+}
+
+// ---------- mantenimiento ----------
+
+/** Libera los turnos reservados que no se pagaron a tiempo. */
+export async function liberarVencidos(ahora = new Date()) {
+  for (const n of negocios()) {
+    const almacen = almacenDe(n.id);
+    for (const t of almacen.turnos()) {
+      if (t.estado !== 'pendiente_pago' || !t.pago?.vence || new Date(t.pago.vence) > ahora) continue;
+      try {
+        t.estado = 'cancelado';
+        t.pago.estado = 'vencido';
+        t.motivoCancelacion = 'No se pagó a tiempo';
+        t.historial.push({ fecha: ahora.toISOString(), accion: 'liberado_sin_pago' });
+        await agendaDe(n).cancelar(t);
+        almacen.poner(t);
+        emitirEvento(n, 'turno_liberado_sin_pago', { turno: t });
+        avisarNegocio(n, `⌛ Se liberó el turno ${t.codigo} (${t.servicio}, ${t.cliente?.nombre}) porque no se pagó a tiempo.`);
+      } catch (e) {
+        console.error(`[${n.id}] liberar ${t.codigo}: ${e.message}`);
+      }
+    }
+  }
+  for (const [k, v] of tokensTwilio) if (v.vence < Date.now()) tokensTwilio.delete(k);
+}
+
+if (process.env.NODE_ENV !== 'test') {
+  cargarNegocios();
+  setInterval(() => liberarVencidos().catch(e => console.error(e)), 60000);
+  servidor.listen(PUERTO, () => console.log(`Agente de voz escuchando en ${PUERTO} — ${PUBLIC_URL}`));
+}
+
+export { servidor };

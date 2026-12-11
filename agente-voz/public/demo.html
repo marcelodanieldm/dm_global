@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{AGENTE}} — asistente de voz de {{NEGOCIO_NOMBRE}}</title>
+<meta name="robots" content="noindex">
+<style>
+  body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#f4f6f5;color:#1f2937;min-height:100vh;display:flex;align-items:center;justify-content:center}
+  main{max-width:520px;padding:32px 24px;text-align:center}
+  h1{font-size:26px;margin:0 0 8px}
+  p{color:#4b5563;line-height:1.55}
+  #boton{display:flex;justify-content:center;margin:28px 0}
+  small{color:#6b7280}
+</style>
+</head>
+<body>
+<main>
+  <h1>Hablá con {{AGENTE}}</h1>
+  <p>La asistente de voz de <strong>{{NEGOCIO_NOMBRE}}</strong>. Preguntale por los servicios y precios, pedí un turno, cambialo o cancelalo, y pagá sin salir de la conversación.</p>
+  <div id="boton"></div>
+  <p><small>Al tocar el botón, el navegador te pide permiso para usar el micrófono. Funciona en español, portugués e inglés.</small></p>
+</main>
+<script src="{{SERVIDOR}}/widget.js" data-negocio="{{NEGOCIO_ID}}" data-contenedor="#boton" async></script>
+</body>
+</html>

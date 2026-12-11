@@ -1,0 +1,68 @@
+// Mensajes fuera de la llamada: link de pago al cliente, avisos al negocio y eventos a n8n.
+// Todo es opcional: si el negocio no configura Twilio ni n8n, el asistente sigue funcionando.
+
+async function twilio(cfg, params) {
+  const sid = cfg.account_sid || process.env.TWILIO_ACCOUNT_SID;
+  const token = cfg.auth_token || process.env.TWILIO_AUTH_TOKEN;
+  if (!sid || !token) throw new Error('Twilio no está configurado');
+  const r = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${sid}/Messages.json`, {
+    method: 'POST',
+    headers: { authorization: 'Basic ' + Buffer.from(`${sid}:${token}`).toString('base64'), 'content-type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams(params),
+  });
+  const j = await r.json();
+  if (!r.ok) throw new Error(`Twilio ${r.status}: ${j.message || 'error'}`);
+  return j.sid;
+}
+
+/**
+ * Envía el link de pago al teléfono del cliente.
+ * canal "whatsapp" necesita una plantilla aprobada (variables 1=nombre, 2=servicio, 3=link) porque la llamada
+ * no abre la ventana de 24 h de WhatsApp. canal "sms" manda texto simple.
+ */
+export async function enviarLinkAlCliente({ negocio, turno, link, texto }) {
+  const cfg = negocio.mensajes || {};
+  const canal = cfg.canal_link || 'ninguno';
+  const tel = turno.cliente?.telefono;
+  if (canal === 'ninguno' || !tel) return { enviado: false, motivo: canal === 'ninguno' ? 'sin_canal' : 'sin_telefono' };
+  if (canal === 'whatsapp') {
+    if (!cfg.whatsapp_desde || !cfg.plantilla_link_pago) return { enviado: false, motivo: 'falta_plantilla' };
+    await twilio(cfg, {
+      From: `whatsapp:${cfg.whatsapp_desde}`, To: `whatsapp:${tel}`, ContentSid: cfg.plantilla_link_pago,
+      ContentVariables: JSON.stringify({ 1: turno.cliente.nombre || '', 2: turno.servicio, 3: link }),
+    });
+    return { enviado: true, canal };
+  }
+  await twilio(cfg, { From: cfg.sms_desde || negocio.telefono?.numero, To: tel, Body: texto });
+  return { enviado: true, canal: 'sms' };
+}
+
+/** Aviso al dueño o al equipo del negocio (WhatsApp por Twilio, si está configurado). */
+export async function avisarNegocio(negocio, texto) {
+  const cfg = negocio.mensajes || {};
+  if (!cfg.aviso_negocio_whatsapp || !cfg.whatsapp_desde) return false;
+  try {
+    await twilio(cfg, { From: `whatsapp:${cfg.whatsapp_desde}`, To: `whatsapp:${cfg.aviso_negocio_whatsapp}`, Body: texto });
+    return true;
+  } catch (e) {
+    console.error(`[${negocio.id}] aviso al negocio falló: ${e.message}`);
+    return false;
+  }
+}
+
+/** Evento para n8n (CRM, Olivia, reportes). Nunca frena la llamada. */
+export function emitirEvento(negocio, tipo, datos) {
+  const url = negocio.n8n?.eventos_url;
+  if (!url) return;
+  const cuerpo = JSON.stringify({ tipo, negocio: negocio.id, fecha: new Date().toISOString(), ...datos });
+  fetch(url, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', ...(negocio.n8n.secreto ? { 'x-dmglobal-secreto': negocio.n8n.secreto } : {}) },
+    body: cuerpo,
+    signal: AbortSignal.timeout(8000),
+  }).catch(e => console.error(`[${negocio.id}] evento ${tipo} a n8n falló: ${e.message}`));
+}
+
+export function escaparXml(s) {
+  return String(s).replace(/[<>&'"]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', "'": '&apos;', '"': '&quot;' }[c]));
+}
