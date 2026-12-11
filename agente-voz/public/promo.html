@@ -1,0 +1,757 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Agente de voz con IA · DM Global</title>
+<meta name="description" content="Un asistente de voz con IA que atiende el teléfono y la web de tu negocio: responde consultas, da turnos, los cambia y cobra. En español, portugués e inglés.">
+<meta property="og:title" content="Agente de voz con IA · DM Global">
+<meta property="og:description" content="Atiende llamadas y la web de tu negocio 24/7: consultas, turnos, cambios y cobros. Pruébalo en vivo.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://voz.dmglobal.tech/">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%232d4bf0'/%3E%3Crect x='14' y='26' width='6' height='12' rx='3' fill='%23fff'/%3E%3Crect x='24' y='18' width='6' height='28' rx='3' fill='%23ffc23d'/%3E%3Crect x='34' y='22' width='6' height='20' rx='3' fill='%23fff'/%3E%3Crect x='44' y='28' width='6' height='8' rx='3' fill='%2335c79c'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=DM+Sans:wght@400;500;700&display=swap">
+<style>
+  :root{
+    color-scheme: light;
+    --ink:#1b1f3b; --paper:#f3f5fa; --cobalt:#2d4bf0; --coral:#ff6b5b; --mustard:#ffc23d; --mint:#35c79c;
+    --slate:#5c6280; --line:#dfe3ee; --mintsoft:#d9f4ea;
+    --display:"Bricolage Grotesque", system-ui, sans-serif; --sans:"DM Sans", system-ui, sans-serif;
+  }
+  *{ box-sizing:border-box; }
+  [hidden]{ display:none !important; }
+  html{ scroll-behavior:smooth; -webkit-text-size-adjust:100%; }
+  body{ margin:0; background:var(--paper); color:var(--ink); font-family:var(--sans); font-size:16px; line-height:1.5; -webkit-font-smoothing:antialiased; }
+  img,svg{ display:block; }
+  a{ color:inherit; }
+  h1,h2,h3{ margin:0; font-family:var(--display); font-weight:800; }
+  p{ margin:0; }
+  :focus-visible{ outline:3px solid var(--cobalt); outline-offset:2px; }
+  .wrap{ max-width:1180px; margin:0 auto; padding-left:max(16px,env(safe-area-inset-left,0px)); padding-right:max(16px,env(safe-area-inset-right,0px)); }
+  .hl{ background:linear-gradient(transparent 62%, var(--mustard) 62%, var(--mustard) 92%, transparent 92%); }
+  .sr{ position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }
+  .skip:focus{ position:fixed; top:12px; left:12px; z-index:80; width:auto; height:auto; clip:auto; background:var(--ink); color:#fff; padding:12px 16px; border-radius:12px; font-weight:700; }
+
+  /* header */
+  header.top{ position:sticky; top:0; z-index:50; background:rgba(243,245,250,.95); backdrop-filter:blur(8px); border-bottom:1px solid var(--line); }
+  .top .wrap{ display:flex; align-items:center; justify-content:space-between; gap:16px; padding-top:12px; padding-bottom:12px; }
+  .logo{ display:flex; align-items:center; gap:10px; text-decoration:none; }
+  .logo svg{ height:48px; width:auto; }
+  .logo .prod{ font-weight:700; font-size:13px; letter-spacing:.06em; text-transform:uppercase; color:var(--slate); border-left:2px solid var(--line); padding-left:10px; line-height:1.2; }
+  nav.main{ display:none; gap:4px; font-size:15px; font-weight:500; }
+  nav.main a{ text-decoration:none; padding:8px 12px; border-radius:10px; }
+  nav.main a:hover{ background:var(--line); }
+  .right{ display:flex; align-items:center; gap:8px; }
+  .langs{ display:flex; border:1px solid var(--line); background:#fff; border-radius:10px; padding:2px; font-size:12px; font-weight:700; letter-spacing:.06em; }
+  .langs button{ border:0; background:none; color:var(--ink); padding:6px 8px; border-radius:8px; cursor:pointer; font:inherit; }
+  .langs button[aria-current="true"]{ background:var(--ink); color:#fff; }
+  .btn{ display:inline-flex; align-items:center; justify-content:center; gap:8px; border:0; cursor:pointer; font:inherit; font-weight:700; text-decoration:none; border-radius:16px; padding:16px 24px; transition:background .2s, color .2s; }
+  .btn-sm{ font-size:14px; padding:10px 16px; border-radius:12px; }
+  .btn-ink{ background:var(--ink); color:#fff; } .btn-ink:hover{ background:var(--cobalt); }
+  .btn-cobalt{ background:var(--cobalt); color:#fff; } .btn-cobalt:hover{ background:var(--ink); }
+  .btn-line{ background:#fff; color:var(--ink); box-shadow:inset 0 0 0 2px var(--ink); } .btn-line:hover{ background:var(--mustard); }
+  .btn-mustard{ background:var(--mustard); color:var(--ink); } .btn-mustard:hover{ background:#fff; }
+  .hide-xs{ display:none; }
+  @media (min-width:640px){ .hide-xs{ display:inline-flex; } }
+  @media (min-width:1024px){ nav.main{ display:flex; } }
+
+  /* hero */
+  .hero{ display:grid; gap:48px; align-items:center; padding-top:40px; padding-bottom:64px; }
+  @media (min-width:1024px){ .hero{ grid-template-columns:1.05fr 1fr; padding-top:64px; padding-bottom:80px; } }
+  .eyebrow{ display:inline-flex; align-items:center; gap:8px; font-size:14px; font-weight:700; background:#fff; border:1px solid var(--line); border-radius:999px; padding:6px 12px; }
+  .dot{ width:10px; height:10px; border-radius:50%; background:var(--coral); } .sq{ width:10px; height:10px; background:var(--cobalt); }
+  .hero h1{ font-size:44px; line-height:.95; letter-spacing:-.045em; margin:24px 0; text-wrap:balance; }
+  @media (min-width:640px){ .hero h1{ font-size:60px; } }
+  @media (min-width:1024px){ .hero h1{ font-size:78px; } }
+  .lead{ font-size:18px; line-height:1.6; color:var(--slate); max-width:48ch; }
+  @media (min-width:640px){ .lead{ font-size:20px; } }
+  .ctas{ display:flex; flex-wrap:wrap; gap:12px; margin-top:32px; }
+  .micro{ font-size:14px; color:var(--slate); margin-top:12px; }
+  .tiles{ width:100%; max-width:540px; height:auto; justify-self:center; }
+  .tiles .t{ transform-box:fill-box; transform-origin:center; transition:transform .4s cubic-bezier(.3,1.6,.5,1); }
+  .tiles g:hover > .t{ transform:rotate(90deg); }
+  .wave rect{ animation:eq 1.2s ease-in-out infinite; transform-box:fill-box; transform-origin:center; }
+  .wave rect:nth-child(2){ animation-delay:.15s } .wave rect:nth-child(3){ animation-delay:.3s } .wave rect:nth-child(4){ animation-delay:.45s } .wave rect:nth-child(5){ animation-delay:.6s }
+  @keyframes eq{ 50%{ transform:scaleY(.45) } }
+
+  /* strip */
+  .strip{ background:#fff; border-top:1px solid var(--line); border-bottom:1px solid var(--line); }
+  .strip ul{ list-style:none; margin:0; display:grid; gap:12px 32px; padding-top:20px; padding-bottom:20px; font-weight:500; font-size:15px; }
+  @media (min-width:640px){ .strip ul{ grid-template-columns:repeat(2,1fr); } }
+  @media (min-width:1024px){ .strip ul{ grid-template-columns:repeat(4,1fr); } }
+  .strip li{ display:flex; align-items:center; gap:8px; }
+  .k{ width:12px; height:12px; flex:none; } .k.c{ border-radius:50%; }
+
+  section.blk{ padding-top:80px; padding-bottom:80px; scroll-margin-top:80px; }
+  .h2{ font-size:36px; letter-spacing:-.03em; line-height:1; max-width:20ch; }
+  @media (min-width:640px){ .h2{ font-size:48px; } }
+  .sub{ font-size:18px; color:var(--slate); margin-top:16px; max-width:60ch; }
+  .head-row{ display:grid; gap:16px; margin-bottom:40px; }
+  @media (min-width:1024px){ .head-row{ grid-template-columns:1fr auto; align-items:end; } .head-row .sub{ max-width:46ch; margin-top:0; } }
+
+  /* cards */
+  .cards{ display:grid; gap:16px; }
+  @media (min-width:768px){ .cards{ grid-template-columns:repeat(2,1fr); } }
+  @media (min-width:1100px){ .cards.c4{ grid-template-columns:repeat(4,1fr); } }
+  .card{ border-radius:24px; padding:28px; display:grid; gap:14px; align-content:start; }
+  .card h3{ font-size:24px; line-height:1.1; letter-spacing:-.01em; }
+  .card p{ line-height:1.55; }
+  .ico{ width:44px; height:44px; border-radius:14px; background:#fff; display:grid; place-items:center; }
+  .ico svg{ width:24px; height:24px; }
+  .bg-cobalt{ background:var(--cobalt); color:#fff; } .bg-cobalt p{ color:rgba(255,255,255,.88); }
+  .bg-mint{ background:var(--mint); }
+  .bg-mustard{ background:var(--mustard); }
+  .bg-coral{ background:var(--coral); color:var(--ink); }
+  .bg-ink{ background:var(--ink); color:#fff; }
+  .bg-white{ background:#fff; border:1px solid var(--line); }
+  .examples{ list-style:none; margin:0; padding:0; display:grid; gap:6px; font-size:15px; }
+  .examples li::before{ content:"“"; font-family:var(--display); font-weight:800; margin-right:2px; }
+  .examples li::after{ content:"”"; font-family:var(--display); font-weight:800; margin-left:1px; }
+
+  /* demo */
+  .demo{ background:var(--ink); color:#fff; }
+  .demo .sub{ color:rgba(255,255,255,.72); }
+  .demo-grid{ display:grid; gap:16px; }
+  @media (min-width:1024px){ .demo-grid{ grid-template-columns:1.1fr .9fr; } }
+  .phone{ background:var(--cobalt); border-radius:28px; padding:28px; display:grid; gap:20px; align-content:start; }
+  .phone-top{ display:flex; align-items:center; gap:12px; }
+  .avatar{ width:56px; height:56px; border-radius:18px; background:var(--mustard); display:grid; place-items:center; flex:none; }
+  .phone h3{ font-size:26px; }
+  .phone .who{ color:rgba(255,255,255,.8); font-size:14px; }
+  #voz-demo{ min-height:72px; display:flex; justify-content:flex-start; }
+  .try{ background:var(--mint); color:var(--ink); border-radius:28px; padding:28px; display:grid; gap:14px; align-content:start; }
+  .try h3{ font-size:22px; }
+  .try ol{ margin:0; padding-left:20px; display:grid; gap:8px; line-height:1.5; }
+  .note{ font-size:14px; color:rgba(255,255,255,.7); }
+  .try .note{ color:var(--ink); opacity:.8; }
+
+  /* steps */
+  .steps{ list-style:none; margin:0; padding:0; display:grid; gap:16px; counter-reset:s; }
+  @media (min-width:768px){ .steps{ grid-template-columns:repeat(2,1fr); } }
+  @media (min-width:1100px){ .steps{ grid-template-columns:repeat(4,1fr); } }
+  .steps li{ background:#fff; border:1px solid var(--line); border-radius:24px; padding:24px; display:grid; gap:10px; align-content:start; }
+  .num{ font-family:var(--display); font-weight:800; font-size:44px; line-height:1; }
+  .steps h3{ font-size:20px; }
+  .steps p{ color:var(--slate); }
+  .team{ display:grid; gap:16px; margin-top:16px; }
+  @media (min-width:900px){ .team{ grid-template-columns:repeat(2,1fr); } }
+  .person{ border-radius:24px; padding:24px; display:flex; gap:16px; align-items:flex-start; }
+  .person .avatar{ width:52px; height:52px; border-radius:50%; font-family:var(--display); font-weight:800; font-size:22px; }
+  .person h3{ font-size:20px; }
+  .person p{ margin-top:4px; line-height:1.55; }
+
+  /* chips rubros */
+  .chips{ display:flex; flex-wrap:wrap; gap:8px; margin-top:24px; }
+  .chip{ border:2px solid var(--line); background:#fff; border-radius:999px; padding:8px 14px; font-size:15px; font-weight:500; }
+
+  /* precios */
+  .cur{ display:inline-flex; border:1px solid var(--line); background:#fff; border-radius:12px; padding:3px; gap:2px; }
+  .cur button{ border:0; background:none; font:inherit; font-weight:700; font-size:14px; padding:8px 12px; border-radius:9px; cursor:pointer; color:var(--ink); }
+  .cur button[aria-pressed="true"]{ background:var(--ink); color:#fff; }
+  .promo{ display:flex; flex-wrap:wrap; align-items:center; gap:10px 16px; background:var(--mustard); border-radius:20px; padding:16px 20px; font-weight:700; margin-bottom:16px; }
+  .promo .tag{ background:var(--ink); color:#fff; font-size:12px; letter-spacing:.08em; text-transform:uppercase; padding:4px 10px; border-radius:999px; }
+  .plans{ display:grid; gap:16px; }
+  @media (min-width:900px){ .plans{ grid-template-columns:repeat(2,1fr); } }
+  .plan{ background:#fff; border:2px solid var(--line); border-radius:28px; padding:28px; display:grid; gap:18px; align-content:start; position:relative; }
+  .plan.star{ border-color:var(--cobalt); box-shadow:0 12px 40px rgba(45,75,240,.12); }
+  .ribbon{ position:absolute; top:-14px; right:24px; background:var(--cobalt); color:#fff; font-size:12px; font-weight:700; letter-spacing:.06em; text-transform:uppercase; padding:6px 12px; border-radius:999px; }
+  .plan h3{ font-size:28px; letter-spacing:-.02em; }
+  .plan .for{ color:var(--slate); margin-top:4px; }
+  .price{ display:flex; align-items:baseline; gap:8px; flex-wrap:wrap; }
+  .price .amt{ font-family:var(--display); font-weight:800; font-size:44px; letter-spacing:-.03em; line-height:1; }
+  .price .per{ color:var(--slate); font-weight:500; }
+  .setup{ font-weight:500; }
+  .setup s{ color:var(--slate); margin-right:6px; }
+  .setup b{ color:var(--cobalt); }
+  .plan ul{ list-style:none; margin:0; padding:0; display:grid; gap:10px; }
+  .plan li{ display:flex; gap:10px; line-height:1.45; }
+  .plan li::before{ content:""; width:12px; height:12px; margin-top:6px; flex:none; background:var(--mint); }
+  .plan li.extra::before{ background:var(--coral); border-radius:50%; }
+  .fine{ font-size:14px; color:var(--slate); margin-top:16px; display:grid; gap:6px; }
+
+  /* faq */
+  .faq{ display:grid; gap:10px; max-width:860px; }
+  .faq details{ background:#fff; border:1px solid var(--line); border-radius:18px; padding:0 20px; }
+  .faq summary{ cursor:pointer; list-style:none; padding:18px 0; font-weight:700; font-size:17px; display:flex; justify-content:space-between; gap:16px; }
+  .faq summary::-webkit-details-marker{ display:none; }
+  .faq summary::after{ content:"+"; font-family:var(--display); font-size:24px; line-height:1; color:var(--cobalt); }
+  .faq details[open] summary::after{ content:"−"; }
+  .faq details p{ padding-bottom:18px; color:var(--slate); line-height:1.6; }
+
+  /* contacto */
+  .contact{ display:grid; gap:32px; align-items:start; }
+  @media (min-width:1024px){ .contact{ grid-template-columns:.95fr 1.05fr; } }
+  .contact-card{ background:#fff; border:1px solid var(--line); border-radius:28px; padding:28px; display:grid; gap:16px; }
+  .contact-card .row{ display:flex; flex-wrap:wrap; gap:12px; }
+  .bullets{ list-style:none; margin:24px 0 0; padding:0; display:grid; gap:12px; font-weight:500; }
+  .bullets li{ display:flex; gap:12px; align-items:center; }
+  .bullets .k{ width:16px; height:16px; }
+
+  footer{ background:var(--ink); color:rgba(255,255,255,.7); }
+  footer .wrap{ display:grid; gap:20px; align-items:center; padding-top:40px; padding-bottom:40px; }
+  @media (min-width:768px){ footer .wrap{ grid-template-columns:auto 1fr auto; } }
+  footer .lg{ background:#fff; border-radius:12px; padding:8px 12px; width:fit-content; }
+  footer .lg svg{ height:44px; width:auto; }
+  footer p{ font-size:14px; }
+  footer a{ color:#fff; }
+
+  /* chat de Angie */
+  #ag{ position:fixed; right:max(16px,env(safe-area-inset-right,0px)); bottom:max(16px,env(safe-area-inset-bottom,0px)); z-index:60; display:flex; flex-direction:column; align-items:flex-end; gap:10px; }
+  #ag-open{ display:inline-flex; align-items:center; gap:8px; background:var(--cobalt); color:#fff; border:0; font:inherit; font-weight:700; padding:14px 20px 14px 16px; border-radius:999px; box-shadow:0 10px 30px rgba(27,31,59,.25); cursor:pointer; }
+  #ag-open:hover{ background:var(--ink); }
+  @media (max-width:480px){ #ag-open{ padding:12px 16px 12px 12px; font-size:14px; } }
+  #ag-panel{ width:min(380px,calc(100vw - 32px)); height:min(540px,calc(100vh - 140px)); background:#fff; border:1px solid var(--line); border-radius:24px; box-shadow:0 20px 60px rgba(27,31,59,.25); display:flex; flex-direction:column; overflow:hidden; }
+  #ag-panel header{ background:var(--ink); color:#fff; padding:12px 16px; display:flex; align-items:center; justify-content:space-between; gap:12px; }
+  #ag-panel header .st{ font-size:12px; color:var(--mint); display:flex; align-items:center; gap:6px; }
+  #ag-panel header .st::before{ content:""; width:8px; height:8px; border-radius:50%; background:var(--mint); }
+  #ag-close{ width:36px; height:36px; border-radius:50%; border:0; background:none; color:#fff; font-size:22px; cursor:pointer; }
+  #ag-close:hover{ background:rgba(255,255,255,.12); }
+  #ag-log{ flex:1; overflow-y:auto; padding:16px; background:var(--paper); display:flex; flex-direction:column; gap:8px; }
+  .m{ max-width:85%; padding:10px 13px; border-radius:16px; font-size:14.5px; line-height:1.45; white-space:pre-wrap; overflow-wrap:anywhere; }
+  .m.a{ background:#fff; align-self:flex-start; border-bottom-left-radius:4px; border:1px solid var(--line); }
+  .m.u{ background:var(--cobalt); color:#fff; align-self:flex-end; border-bottom-right-radius:4px; }
+  .m a{ color:inherit; text-decoration:underline; }
+  #ag-quick{ display:flex; flex-wrap:wrap; gap:6px; padding:8px 12px 0; background:#fff; }
+  #ag-quick button{ border:2px solid var(--line); background:#fff; border-radius:999px; padding:6px 10px; font:inherit; font-size:13px; cursor:pointer; color:var(--ink); }
+  #ag-quick button:hover{ border-color:var(--mint); background:var(--mintsoft); }
+  #ag-form{ display:flex; gap:8px; padding:12px; background:#fff; }
+  #ag-in{ flex:1; min-width:0; border:2px solid var(--line); border-radius:14px; padding:10px 12px; font:inherit; font-size:16px; }
+  #ag-in:focus{ outline:none; border-color:var(--cobalt); }
+  #ag-form button{ border:0; border-radius:14px; background:var(--mint); color:var(--ink); font-weight:700; padding:0 16px; cursor:pointer; font:inherit; }
+  #ag-form button:disabled{ opacity:.5; }
+  .typing span{ display:inline-block; width:6px; height:6px; border-radius:50%; background:var(--ink); margin:0 2px; animation:blink 1s infinite; }
+  .typing span:nth-child(2){ animation-delay:.15s } .typing span:nth-child(3){ animation-delay:.3s }
+  @keyframes blink{ 50%{ opacity:.2 } }
+  @media (prefers-reduced-motion: reduce){ html{ scroll-behavior:auto } .tiles .t, .wave rect, .typing span{ transition:none; animation:none } }
+</style>
+</head>
+<body>
+<a class="skip sr" href="#main" data-i18n="skip">Saltar al contenido</a>
+
+<header class="top">
+  <div class="wrap">
+    <a class="logo" href="https://dmglobal.tech" aria-label="DM Global">
+      <svg role="img" aria-label="DM Global" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 283 120"><g transform="translate(14 8.25) scale(0.575)"><path d="M34 150C18 112 40 70 92 62C122 58 132 42 142 30C152 18 172 14 192 18C206 21 212 31 210 42C208 53 199 57 188 57C178 58 172 63 168 72C163 82 161 94 161 106L163 150L151 150L150 116C143 132 132 144 126 150Z" fill="#1b1f3b"/><g fill="#1b1f3b"><circle cx="151" cy="24" r="8"/></g><ellipse cx="184" cy="30" rx="3.4" ry="2.6" fill="#ffffff"/><path d="M6 166Q120 128 234 166Q120 142 6 166Z" fill="#2d4bf0"/></g><path fill="#1b1f3b" d="M170.06 62.6V22.0H189.258Q195.986 22.0 201.09 24.494Q206.19400000000002 26.988 209.065 31.512Q211.936 36.036 211.936 42.3Q211.936 48.506 209.065 53.059Q206.19400000000002 57.612 201.09 60.106Q195.986 62.6 189.258 62.6ZM181.544 53.436H188.794Q192.274 53.436 194.85500000000002 52.131Q197.436 50.826 198.88600000000002 48.303Q200.336 45.78 200.336 42.3Q200.336 38.762 198.88600000000002 36.268Q197.436 33.774 194.85500000000002 32.469Q192.274 31.164 188.794 31.164H181.544Z M217.96800000000002 62.6V22.0H227.42200000000003L244.24200000000002 49.608000000000004H239.25400000000002L255.61 22.0H265.064L265.18 62.6H254.62400000000002L254.508 38.066H256.30600000000004L244.068 58.598H238.96400000000003L226.37800000000001 38.066H228.58200000000002V62.6Z"/><path fill="#2d4bf0" d="M173.999 86.12799999999999Q172.422 86.12799999999999 171.1015 85.62449999999998Q169.781 85.121 168.8025 84.19Q167.824 83.25899999999999 167.28250000000003 82.005Q166.741 80.75099999999999 166.741 79.24999999999999Q166.741 77.749 167.28250000000003 76.49499999999999Q167.824 75.24099999999999 168.812 74.30999999999999Q169.8 73.37899999999999 171.13 72.87549999999999Q172.46 72.37199999999999 174.056 72.37199999999999Q175.823 72.37199999999999 177.2385 72.96099999999998Q178.654 73.55 179.623 74.67099999999999L177.647 76.49499999999999Q176.925 75.73499999999999 176.07 75.36449999999999Q175.215 74.99399999999999 174.208 74.99399999999999Q173.239 74.99399999999999 172.441 75.29799999999999Q171.643 75.60199999999999 171.0635 76.172Q170.484 76.74199999999999 170.1705 77.52099999999999Q169.857 78.3 169.857 79.24999999999999Q169.857 80.181 170.1705 80.96Q170.484 81.73899999999999 171.0635 82.3185Q171.643 82.898 172.4315 83.202Q173.22 83.50599999999999 174.17 83.50599999999999Q175.082 83.50599999999999 175.94650000000001 83.21149999999999Q176.811 82.91699999999999 177.628 82.214L179.376 84.437Q178.293 85.25399999999999 176.8585 85.69099999999999Q175.424 86.12799999999999 173.999 86.12799999999999ZM179.376 84.437 176.564 84.038V79.041H179.376Z M186.3288 85.89999999999999V72.6H189.4068V83.392H196.07580000000002V85.89999999999999Z M208.3676 86.12799999999999Q206.7906 86.12799999999999 205.4511 85.61499999999998Q204.1116 85.10199999999999 203.1331 84.17099999999999Q202.15460000000002 83.24 201.61310000000003 81.98599999999999Q201.07160000000002 80.73199999999999 201.07160000000002 79.24999999999999Q201.07160000000002 77.76799999999999 201.61310000000003 76.51399999999998Q202.15460000000002 75.25999999999999 203.14260000000002 74.329Q204.13060000000002 73.398 205.4606 72.88499999999999Q206.7906 72.37199999999999 208.3486 72.37199999999999Q209.9256 72.37199999999999 211.2461 72.88499999999999Q212.5666 73.398 213.5451 74.329Q214.52360000000002 75.25999999999999 215.0746 76.5045Q215.6256 77.749 215.6256 79.24999999999999Q215.6256 80.73199999999999 215.0746 81.99549999999999Q214.52360000000002 83.25899999999999 213.5451 84.1805Q212.5666 85.10199999999999 211.2461 85.61499999999998Q209.9256 86.12799999999999 208.3676 86.12799999999999ZM208.3486 83.50599999999999Q209.2416 83.50599999999999 209.9921 83.202Q210.7426 82.898 211.3126 82.328Q211.8826 81.758 212.1961 80.97899999999998Q212.5096 80.19999999999999 212.5096 79.24999999999999Q212.5096 78.3 212.1961 77.52099999999999Q211.8826 76.74199999999999 211.3221 76.172Q210.76160000000002 75.60199999999999 210.0016 75.29799999999999Q209.2416 74.99399999999999 208.3486 74.99399999999999Q207.4556 74.99399999999999 206.70510000000002 75.29799999999999Q205.9546 75.60199999999999 205.3846 76.172Q204.8146 76.74199999999999 204.5011 77.52099999999999Q204.1876 78.3 204.1876 79.24999999999999Q204.1876 80.181 204.5011 80.9695Q204.8146 81.758 205.3751 82.328Q205.9356 82.898 206.6956 83.202Q207.4556 83.50599999999999 208.3486 83.50599999999999Z M222.0464 85.89999999999999V72.6H228.5444Q231.0524 72.6 232.3159 73.54999999999998Q233.57940000000002 74.49999999999999 233.57940000000002 76.05799999999999Q233.57940000000002 77.103 233.06640000000002 77.8725Q232.5534 78.642 231.6604 79.06Q230.7674 79.478 229.60840000000002 79.478L229.9694 78.699Q231.2234 78.699 232.19240000000002 79.10749999999999Q233.16140000000001 79.51599999999999 233.7029 80.314Q234.2444 81.112 234.2444 82.27099999999999Q234.2444 83.981 232.8954 84.94049999999999Q231.5464 85.89999999999999 228.92440000000002 85.89999999999999ZM225.1054 83.582H228.6964Q229.8934 83.582 230.5109 83.1925Q231.1284 82.803 231.1284 81.948Q231.1284 81.112 230.5109 80.70349999999999Q229.8934 80.29499999999999 228.6964 80.29499999999999H224.8774V78.053H228.1644Q229.2854 78.053 229.8839 77.6635Q230.4824 77.27399999999999 230.4824 76.476Q230.4824 75.69699999999999 229.8839 75.30749999999999Q229.2854 74.91799999999999 228.1644 74.91799999999999H225.1054Z M238.9362 85.89999999999999 244.8642 72.6H247.9042L253.8512 85.89999999999999H250.62120000000002L245.7572 74.15799999999999H246.97320000000002L242.0902 85.89999999999999ZM241.9002 83.05 242.71720000000002 80.713H249.5572L250.3932 83.05Z M259.341 85.89999999999999V72.6H262.419V83.392H269.088V85.89999999999999Z"/></svg>
+      <span class="prod hide-xs" data-i18n-html="brand.prod">Agente<br>de voz</span>
+    </a>
+    <nav class="main" aria-label="Principal">
+      <a href="#que" data-i18n="nav.what">Qué hace</a>
+      <a href="#demo" data-i18n="nav.demo">Demo</a>
+      <a href="#como" data-i18n="nav.how">Cómo funciona</a>
+      <a href="#precios" data-i18n="nav.price">Precios</a>
+      <a href="#faq" data-i18n="nav.faq">Preguntas</a>
+    </nav>
+    <div class="right">
+      <div class="langs" role="group" aria-label="Idioma / Language / Idioma">
+        <button type="button" data-lang="es" lang="es">ES</button>
+        <button type="button" data-lang="en" lang="en">EN</button>
+        <button type="button" data-lang="pt" lang="pt-BR">PT</button>
+      </div>
+      <button type="button" class="btn btn-ink btn-sm hide-xs" data-open-angie data-i18n="nav.cta">Hablar con Angie</button>
+    </div>
+  </div>
+</header>
+
+<main id="main" tabindex="-1">
+<!-- HERO -->
+<section class="wrap hero">
+  <div>
+    <p class="eyebrow"><span class="dot"></span><span class="sq"></span><span data-i18n="hero.eyebrow">Nuevo · Agente de voz con IA</span></p>
+    <h1 data-i18n-html="hero.title">Tu negocio atiende el teléfono <span class="hl">las 24 horas</span></h1>
+    <p class="lead" data-i18n="hero.lead">Un asistente de voz que responde consultas, recomienda el servicio adecuado, da turnos, los cambia y cobra. Por teléfono y desde un botón en tu web, en español, portugués e inglés.</p>
+    <div class="ctas">
+      <a class="btn btn-cobalt" href="#demo" data-i18n="hero.cta1">Probar la demo en vivo</a>
+      <button type="button" class="btn btn-line" data-open-angie data-i18n="hero.cta2">Hablar con Angie</button>
+    </div>
+    <p class="micro" data-i18n="hero.micro">Sin permanencia · garantía de 30 días · lo configuramos por ti</p>
+  </div>
+  <svg class="tiles" viewBox="0 0 480 480" role="img" aria-label="Mosaico: teléfono, ondas de voz, agenda y pago" data-i18n-aria="hero.art">
+    <g transform="translate(0 0)"><rect width="120" height="120" fill="#2d4bf0"/><g class="t"><path d="M38 30c6-4 12 0 15 6l6 12c2 5 0 9-4 11l-6 3c4 10 11 17 21 21l3-6c2-4 6-6 11-4l12 6c6 3 10 9 6 15l-4 6c-4 6-11 8-18 6-25-8-44-27-52-52-2-7 0-14 6-18Z" fill="#fff"/></g></g>
+    <g transform="translate(120 0)"><rect width="120" height="120" fill="#f3f5fa"/><path class="t" d="M0 0h120A120 120 0 0 1 0 120Z" fill="#35c79c"/></g>
+    <g transform="translate(240 0)"><rect width="120" height="120" fill="#ff6b5b"/><g class="t"><rect x="22" y="26" width="76" height="50" rx="25" fill="#fff"/><path d="M40 70 34 92 58 74Z" fill="#fff"/><circle cx="45" cy="51" r="5" fill="#1b1f3b"/><circle cx="60" cy="51" r="5" fill="#1b1f3b"/><circle cx="75" cy="51" r="5" fill="#1b1f3b"/></g></g>
+    <g transform="translate(360 0)"><rect width="120" height="120" fill="#ffc23d"/><g class="t"><circle cx="60" cy="46" r="20" fill="#1b1f3b"/><path d="M24 120a36 36 0 0 1 72 0Z" fill="#2d4bf0"/></g></g>
+
+    <g transform="translate(0 120)"><rect width="120" height="120" fill="#1b1f3b"/><g class="t"><rect x="22" y="26" width="76" height="70" rx="10" fill="#fff"/><rect x="22" y="26" width="76" height="18" rx="9" fill="#ff6b5b"/><rect x="36" y="18" width="8" height="16" rx="4" fill="#ffc23d"/><rect x="76" y="18" width="8" height="16" rx="4" fill="#ffc23d"/><rect x="34" y="54" width="14" height="12" rx="3" fill="#35c79c"/><rect x="53" y="54" width="14" height="12" rx="3" fill="#dfe3ee"/><rect x="72" y="54" width="14" height="12" rx="3" fill="#dfe3ee"/><rect x="34" y="72" width="14" height="12" rx="3" fill="#dfe3ee"/><rect x="53" y="72" width="14" height="12" rx="3" fill="#2d4bf0"/></g></g>
+    <g transform="translate(120 120)"><rect width="240" height="120" fill="#ffc23d"/><g class="wave" fill="#1b1f3b"><rect x="44" y="40" width="16" height="40" rx="8"/><rect x="80" y="22" width="16" height="76" rx="8"/><rect x="116" y="10" width="16" height="100" rx="8"/><rect x="152" y="28" width="16" height="64" rx="8"/><rect x="188" y="44" width="16" height="32" rx="8"/></g></g>
+    <g transform="translate(360 120)"><rect width="120" height="120" fill="#35c79c"/><path class="t" d="M120 120H0A120 120 0 0 1 120 0Z" fill="#1b1f3b"/></g>
+
+    <g transform="translate(0 240)"><rect width="120" height="120" fill="#35c79c"/><g class="t"><circle cx="60" cy="46" r="20" fill="#fff"/><path d="M24 120a36 36 0 0 1 72 0Z" fill="#ffc23d"/></g></g>
+    <g transform="translate(120 240)"><rect width="120" height="120" fill="#2d4bf0"/><g class="t"><path d="M60 60V0a60 60 0 0 1 60 60Z" fill="#ffc23d"/><path d="M60 60h60a60 60 0 0 1-60 60Z" fill="#35c79c"/><path d="M60 60v60A60 60 0 0 1 0 60Z" fill="#ff6b5b"/><path d="M60 60H0A60 60 0 0 1 60 0Z" fill="#fff"/></g></g>
+    <g transform="translate(240 240)"><rect width="120" height="120" fill="#fff"/><g class="t"><rect x="18" y="32" width="84" height="56" rx="10" fill="#2d4bf0"/><rect x="18" y="46" width="84" height="10" fill="#1b1f3b"/><rect x="28" y="68" width="30" height="8" rx="4" fill="#ffc23d"/><circle cx="88" cy="72" r="8" fill="#ff6b5b"/></g></g>
+    <g transform="translate(360 240)"><rect width="120" height="120" fill="#ff6b5b"/><g class="t"><circle cx="60" cy="60" r="34" fill="#fff"/><path d="M44 61l11 11 22-24" fill="none" stroke="#35c79c" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/></g></g>
+
+    <g transform="translate(0 360)"><rect width="120" height="120" fill="#ff6b5b"/><g class="t" fill="#1b1f3b"><rect x="20" y="30" width="80" height="10" rx="5"/><rect x="20" y="55" width="58" height="10" rx="5"/><rect x="20" y="80" width="70" height="10" rx="5"/></g></g>
+    <g transform="translate(120 360)"><rect width="120" height="120" fill="#fff"/><path class="t" d="M0 120V0l120 120Z" fill="#2d4bf0"/></g>
+    <g transform="translate(240 360)"><rect width="120" height="120" fill="#ffc23d"/><g class="t"><circle cx="60" cy="46" r="20" fill="#2d4bf0"/><path d="M24 120a36 36 0 0 1 72 0Z" fill="#1b1f3b"/></g></g>
+    <g transform="translate(360 360)"><rect width="120" height="120" fill="#2d4bf0"/><g class="t"><circle cx="40" cy="40" r="12" fill="#ffc23d"/><circle cx="80" cy="40" r="12" fill="#35c79c"/><circle cx="40" cy="80" r="12" fill="#ff6b5b"/><circle cx="80" cy="80" r="12" fill="#fff"/></g></g>
+  </svg>
+</section>
+
+<section class="strip" aria-label="Beneficios">
+  <ul class="wrap">
+    <li><span class="k" style="background:var(--cobalt)"></span><span data-i18n="strip.1">Atiende llamadas y la web, día y noche</span></li>
+    <li><span class="k c" style="background:var(--coral)"></span><span data-i18n="strip.2">Agenda real, sin turnos superpuestos</span></li>
+    <li><span class="k" style="background:var(--mustard)"></span><span data-i18n="strip.3">Cobra con Mercado Pago o dLocal Go</span></li>
+    <li><span class="k c" style="background:var(--mint)"></span><span data-i18n="strip.4">Pasa a una persona cuando hace falta</span></li>
+  </ul>
+</section>
+
+<!-- QUÉ HACE -->
+<section id="que" class="wrap blk" aria-labelledby="q-title">
+  <div class="head-row">
+    <h2 id="q-title" class="h2" data-i18n="what.title">Todo lo que hoy resuelve tu recepción</h2>
+    <p class="sub" data-i18n="what.lead">Habla con tus clientes con voz natural, entiende lo que piden y lo resuelve con tu agenda y tus precios reales. Nunca inventa: si no sabe algo, deriva.</p>
+  </div>
+  <div class="cards c4">
+    <article class="card bg-cobalt">
+      <span class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="13" rx="6.5" fill="#2d4bf0"/><path d="M7 16l-2 5 6-4z" fill="#2d4bf0"/><circle cx="8" cy="10.5" r="1.6" fill="#fff"/><circle cx="12" cy="10.5" r="1.6" fill="#fff"/><circle cx="16" cy="10.5" r="1.6" fill="#fff"/></svg></span>
+      <h3 data-i18n="c1.t">Consultas</h3>
+      <p data-i18n="c1.p">Servicios, precios, duración, horarios, dirección y tus preguntas frecuentes.</p>
+      <ul class="examples"><li data-i18n="c1.e1">¿Cuánto sale la limpieza facial?</li><li data-i18n="c1.e2">¿Atienden los sábados?</li></ul>
+    </article>
+    <article class="card bg-mint">
+      <span class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4" fill="#35c79c"/><path d="M4 21a8 8 0 0 1 16 0Z" fill="#1b1f3b"/></svg></span>
+      <h3 data-i18n="c2.t">Elige el servicio</h3>
+      <p data-i18n="c2.p">Escucha lo que necesita la persona y le recomienda el servicio y el profesional adecuados.</p>
+      <ul class="examples"><li data-i18n="c2.e1">Tengo manchas, ¿qué me conviene?</li></ul>
+    </article>
+    <article class="card bg-mustard">
+      <span class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3" fill="#1b1f3b"/><rect x="3" y="5" width="18" height="5" rx="2.5" fill="#ff6b5b"/><rect x="7" y="13" width="4" height="4" rx="1" fill="#ffc23d"/></svg></span>
+      <h3 data-i18n="c3.t">Turnos y cambios</h3>
+      <p data-i18n="c3.p">Ofrece horarios libres, reserva, reprograma y cancela según tus reglas. Cada turno tiene su código.</p>
+      <ul class="examples"><li data-i18n="c3.e1">Pasame el turno al miércoles</li></ul>
+    </article>
+    <article class="card bg-coral">
+      <span class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="6" width="20" height="13" rx="3" fill="#ff6b5b"/><rect x="2" y="9" width="20" height="3" fill="#1b1f3b"/><rect x="5" y="14.5" width="7" height="2" rx="1" fill="#fff"/></svg></span>
+      <h3 data-i18n="c4.t">Pagos</h3>
+      <p data-i18n="c4.p">Envía el link de pago, reserva el turno mientras tanto y lo confirma cuando el pago se acredita.</p>
+      <ul class="examples"><li data-i18n="c4.e1">¿Ya se acreditó mi pago?</li></ul>
+    </article>
+  </div>
+</section>
+
+<!-- DEMO -->
+<section id="demo" class="demo blk" aria-labelledby="d-title">
+  <div class="wrap">
+    <h2 id="d-title" class="h2" data-i18n="demo.title">No te lo contamos: habla con Sofía</h2>
+    <p class="sub" data-i18n="demo.lead">Sofía es la asistente de un centro de estética de ejemplo. Toca el botón, permite el micrófono y háblale como si fueras un cliente.</p>
+    <div class="demo-grid" style="margin-top:40px">
+      <div class="phone">
+        <div class="phone-top">
+          <span class="avatar"><svg viewBox="0 0 48 48" width="32" height="32" aria-hidden="true"><g fill="#1b1f3b"><rect x="8" y="18" width="5" height="12" rx="2.5"/><rect x="17" y="11" width="5" height="26" rx="2.5"/><rect x="26" y="14" width="5" height="20" rx="2.5"/><rect x="35" y="20" width="5" height="8" rx="2.5"/></g></svg></span>
+          <div><h3 data-i18n="demo.name">Sofía · Estética Luz</h3><p class="who" data-i18n="demo.who">Asistente de voz de demostración</p></div>
+        </div>
+        <div id="voz-demo"></div>
+        <p class="note" data-i18n="demo.note">Funciona en Chrome, Edge, Safari y Firefox, en la compu o el celular. Los turnos de la demo no son reales.</p>
+      </div>
+      <div class="try">
+        <h3 data-i18n="try.t">Prueba decirle…</h3>
+        <ol>
+          <li data-i18n="try.1">“Hola, ¿cuánto sale la limpieza facial?”</li>
+          <li data-i18n="try.2">“¿Tienen turno el martes a la tarde?”</li>
+          <li data-i18n="try.3">“Reservalo a nombre de Ana, mi teléfono es…”</li>
+          <li data-i18n="try.4">“Mejor pasámelo al miércoles a la mañana.”</li>
+          <li data-i18n="try.5">“Quiero un peeling, ¿cómo pago?”</li>
+        </ol>
+        <p class="note" data-i18n="try.note">También en portugués o en inglés: Sofía responde en el idioma en que le hables.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- CÓMO FUNCIONA -->
+<section id="como" class="wrap blk" aria-labelledby="h-title">
+  <div class="head-row">
+    <h2 id="h-title" class="h2" data-i18n="how.title">Cómo funciona</h2>
+    <p class="sub" data-i18n="how.lead">Tus clientes llaman o tocan el botón. El agente conversa; tu agenda y tus cobros se actualizan solos.</p>
+  </div>
+  <ol class="steps">
+    <li><span class="num" style="color:var(--cobalt)">01</span><h3 data-i18n="s1.t">Llama o toca el botón</h3><p data-i18n="s1.p">Por tu número de teléfono o desde el botón de voz en tu sitio web.</p></li>
+    <li><span class="num" style="color:var(--coral)">02</span><h3 data-i18n="s2.t">Conversa y entiende</h3><p data-i18n="s2.p">Responde con tus servicios, precios y reglas, en el idioma de tu cliente.</p></li>
+    <li><span class="num" style="color:#d79a00">03</span><h3 data-i18n="s3.t">Reserva y cobra</h3><p data-i18n="s3.p">Anota el turno en tu planilla de Google, Google Calendar o Cal.com y envía el link de pago.</p></li>
+    <li><span class="num" style="color:#1f9e78">04</span><h3 data-i18n="s4.t">Te avisa</h3><p data-i18n="s4.p">Recibes cada turno, cambio, pago y pedido de ayuda. Cada llamada queda registrada.</p></li>
+  </ol>
+
+  <h3 class="h2" style="font-size:28px;margin-top:64px;max-width:none" data-i18n="team.title">Quién te acompaña</h3>
+  <div class="team">
+    <div class="person bg-white">
+      <span class="avatar" style="background:var(--cobalt);color:#fff">A</span>
+      <div><h3 data-i18n="team.a.t">Angie · ventas y atención</h3><p data-i18n="team.a.p">Te explica el servicio, te recomienda el plan, cotiza en tu moneda y te envía el link para contratar. Después sigue siendo tu contacto para cambios, pagos y consultas.</p></div>
+    </div>
+    <div class="person bg-white">
+      <span class="avatar" style="background:var(--mint)">O</span>
+      <div><h3 data-i18n="team.o.t">Olivia · puesta en marcha</h3><p data-i18n="team.o.p">Cuando contratas, te envía un formulario seguro para cargar tus servicios, horarios y agenda, configura tu agente, lo prueba contigo y lo deja funcionando.</p></div>
+    </div>
+  </div>
+
+  <h3 class="h2" style="font-size:28px;margin-top:64px;max-width:none" data-i18n="who.title">Pensado para negocios con turnos</h3>
+  <div class="chips">
+    <span class="chip" data-i18n="who.1">Estética y spa</span><span class="chip" data-i18n="who.2">Consultorios</span><span class="chip" data-i18n="who.3">Odontología</span><span class="chip" data-i18n="who.4">Barberías y peluquerías</span><span class="chip" data-i18n="who.5">Estudios profesionales</span><span class="chip" data-i18n="who.6">Talleres y servicios técnicos</span><span class="chip" data-i18n="who.7">Gimnasios y clases</span><span class="chip" data-i18n="who.8">Veterinarias</span>
+  </div>
+</section>
+
+<!-- PRECIOS -->
+<section id="precios" class="blk" style="background:#fff;border-top:1px solid var(--line);border-bottom:1px solid var(--line)" aria-labelledby="p-title">
+  <div class="wrap">
+    <div class="head-row">
+      <div>
+        <h2 id="p-title" class="h2" data-i18n="price.title">Precios claros, sin permanencia</h2>
+        <p class="sub" style="margin-top:16px" data-i18n="price.lead">Una implementación única y una mensualidad. Puedes cambiar de plan o darte de baja cuando quieras.</p>
+      </div>
+      <div class="cur" role="group" aria-label="Moneda">
+        <button type="button" data-cur="ARS">ARS</button>
+        <button type="button" data-cur="BRL">BRL</button>
+        <button type="button" data-cur="USD">USD</button>
+      </div>
+    </div>
+    <p class="promo"><span class="tag" data-i18n="promo.tag">Lanzamiento</span><span data-i18n="promo.t">50% de descuento en la implementación y el primer mes sin cargo para los primeros 10 negocios.</span></p>
+    <div class="plans">
+      <article class="plan">
+        <div><h3 data-i18n="p1.t">Voz Web</h3><p class="for" data-i18n="p1.for">Un botón de voz en tu sitio web.</p></div>
+        <div class="price"><span class="amt" data-price="web.m">USD 39</span><span class="per" data-i18n="per">por mes</span></div>
+        <p class="setup"><span data-i18n="setup">Implementación:</span> <s data-price="web.i">USD 190</s> <b data-price="web.i2">USD 95</b> <span data-i18n="setup.launch">en el lanzamiento</span></p>
+        <ul>
+          <li data-i18n="f.1">Agente de voz con IA en español, portugués e inglés</li>
+          <li data-i18n="f.2">Consultas, recomendación de servicios, turnos, cambios y cancelaciones</li>
+          <li data-i18n="f.3">Agenda conectada: planilla de Google, Google Calendar o Cal.com</li>
+          <li data-i18n="f.4">Links de pago con Mercado Pago o dLocal Go y confirmación automática</li>
+          <li data-i18n="f.5">Avisos de turnos y pagos, y registro de cada conversación</li>
+          <li data-i18n="f.6">Configuración, soporte y ajustes incluidos</li>
+        </ul>
+        <button type="button" class="btn btn-line" data-open-angie data-angie-msg="p1.ask" data-i18n="p.cta">Contratar con Angie</button>
+      </article>
+      <article class="plan star">
+        <span class="ribbon" data-i18n="p2.badge">Más completo</span>
+        <div><h3 data-i18n="p2.t">Voz Total</h3><p class="for" data-i18n="p2.for">Atiende tu teléfono y tu web.</p></div>
+        <div class="price"><span class="amt" data-price="total.m">USD 79</span><span class="per" data-i18n="per">por mes</span></div>
+        <p class="setup"><span data-i18n="setup">Implementación:</span> <s data-price="total.i">USD 390</s> <b data-price="total.i2">USD 195</b> <span data-i18n="setup.launch">en el lanzamiento</span></p>
+        <ul>
+          <li data-i18n="f.all">Todo lo de Voz Web, más:</li>
+          <li data-i18n="f.7">Atención de llamadas en tu número de teléfono</li>
+          <li data-i18n="f.8">Transferencia a una persona de tu equipo en horario de atención</li>
+          <li data-i18n="f.9">Envío del link de pago por SMS o WhatsApp durante la llamada</li>
+          <li class="extra" data-i18n="f.10">El número y los minutos de llamada se pagan aparte, directo al proveedor (Twilio). Te ayudamos a elegirlo.</li>
+        </ul>
+        <button type="button" class="btn btn-cobalt" data-open-angie data-angie-msg="p2.ask" data-i18n="p.cta">Contratar con Angie</button>
+      </article>
+    </div>
+    <div class="fine">
+      <p data-i18n="fine.1">Garantía de 30 días: si no quedas conforme, te devolvemos la implementación.</p>
+      <p data-i18n="fine.2">Precios finales en pesos argentinos, reales y dólares. En Argentina pagas con Mercado Pago; en Brasil y el resto de la región, con dLocal Go (tarjeta, Pix y medios locales).</p>
+      <p data-i18n="fine.3">Las comisiones de Mercado Pago o dLocal Go por los cobros a tus clientes corren por tu cuenta, como en cualquier venta.</p>
+    </div>
+  </div>
+</section>
+
+<!-- FAQ -->
+<section id="faq" class="wrap blk" aria-labelledby="faq-title">
+  <h2 id="faq-title" class="h2" style="margin-bottom:32px" data-i18n="faq.title">Preguntas frecuentes</h2>
+  <div class="faq">
+    <details><summary data-i18n="q1">¿Suena como un robot?</summary><p data-i18n="a1">No. Usa voces naturales de Google y entiende a la persona aunque hable rápido, cambie de idea o la interrumpa. Pruébalo en la demo.</p></details>
+    <details><summary data-i18n="q2">¿Puede dar precios o turnos equivocados?</summary><p data-i18n="a2">Los precios, los horarios libres y las reglas de cambio salen de tu configuración y de tu agenda, nunca de la IA. Si dos personas piden el mismo horario, a la segunda le ofrece otro. Si algo no está claro, deriva a tu equipo.</p></details>
+    <details><summary data-i18n="q3">¿Qué necesito para empezar?</summary><p data-i18n="a3">Tu lista de servicios con duración y precio, tus horarios, la agenda que ya usas (o una planilla de Google que armamos juntos) y, si quieres cobrar por adelantado, tu cuenta de Mercado Pago o dLocal Go. Olivia te guía paso a paso.</p></details>
+    <details><summary data-i18n="q4">¿Necesito un número de teléfono nuevo?</summary><p data-i18n="a4">Solo con Voz Total. Puede ser un número nuevo o puedes desviar las llamadas de tu línea actual. El número y los minutos se pagan directo al proveedor (Twilio) y te ayudamos a elegir el más conveniente para tu país.</p></details>
+    <details><summary data-i18n="q5">¿En qué idiomas atiende?</summary><p data-i18n="a5">Español latinoamericano, portugués de Brasil e inglés. Responde en el idioma en que le hablan.</p></details>
+    <details><summary data-i18n="q6">¿Quién procesa las conversaciones?</summary><p data-i18n="a6">La voz la procesa Gemini, de Google. Con la cuenta gratuita de Google, Google puede usar las conversaciones para mejorar sus productos; te ayudamos a indicarlo en tu política de privacidad. Si tu negocio lo necesita, se puede usar una cuenta paga de Google, que no las usa. Nunca pide ni guarda datos de tarjetas: el pago siempre se hace por link.</p></details>
+    <details><summary data-i18n="q7">¿Puedo cancelar cuando quiera?</summary><p data-i18n="a7">Sí. No hay permanencia: cambias de plan o te das de baja desde el próximo cobro. Y tienes 30 días de garantía sobre la implementación.</p></details>
+  </div>
+</section>
+
+<!-- CONTACTO -->
+<section id="contacto" class="wrap blk" aria-labelledby="ct-title" style="padding-top:0">
+  <div class="contact">
+    <div>
+      <h2 id="ct-title" class="h2" data-i18n="ct.title">¿Lo quieres para tu negocio? Habla con Angie</h2>
+      <p class="sub" data-i18n="ct.lead">Angie conoce el agente de voz al detalle: te responde todo, te recomienda el plan y te ayuda a contratarlo. Después, Olivia se encarga de la puesta en marcha.</p>
+      <ul class="bullets">
+        <li><span class="k" style="background:var(--cobalt)"></span><span data-i18n="ct.b1">Responde al instante, a cualquier hora</span></li>
+        <li><span class="k c" style="background:var(--coral)"></span><span data-i18n="ct.b2">Cotiza en tu moneda: pesos, reales o dólares</span></li>
+        <li><span class="k" style="background:var(--mustard)"></span><span data-i18n="ct.b3">Si lo prefieres, te pasa con una persona del equipo</span></li>
+      </ul>
+    </div>
+    <div class="contact-card">
+      <h3 style="font-size:24px" data-i18n="ct.card">Elige cómo hablar con Angie</h3>
+      <div class="row">
+        <button type="button" class="btn btn-cobalt" data-open-angie data-i18n="ct.chat">Chatear con Angie ahora</button>
+        <a class="btn btn-line" href="mailto:hola@dmglobal.tech?subject=Agente%20de%20voz" data-i18n="ct.mail">Escribir a hola@dmglobal.tech</a>
+      </div>
+      <p style="color:var(--slate)" data-i18n="ct.mailnote">Angie también responde los emails de hola@dmglobal.tech, en español, portugués o inglés.</p>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <div class="lg"><svg role="img" aria-label="DM Global" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 283 120"><use href="#none"/></svg></div>
+    <p data-i18n="ft.tag">Agente de voz con IA · una solución de DM Global</p>
+    <p>© <span id="yr">2026</span> DM Global · <a href="https://dmglobal.tech">dmglobal.tech</a> · <a href="https://dmglobal.tech/privacidad.html" data-i18n="ft.priv">Privacidad</a> · <a href="https://dmglobal.tech/terminos.html" data-i18n="ft.terms">Términos y reembolsos</a></p>
+  </div>
+</footer>
+
+<!-- Chat de Angie -->
+<div id="ag">
+  <section id="ag-panel" role="dialog" aria-labelledby="ag-title" hidden>
+    <header><div><p id="ag-title" style="font-weight:700">Angie · DM Global</p><p class="st" data-i18n="ag.st">En línea · responde al instante</p></div><button id="ag-close" type="button" aria-label="Cerrar">×</button></header>
+    <div id="ag-log" aria-live="polite"></div>
+    <div id="ag-quick"></div>
+    <form id="ag-form"><label for="ag-in" class="sr" data-i18n="ag.ph">Escribe tu consulta…</label><input id="ag-in" maxlength="800" autocomplete="off"><button type="submit" data-i18n="ag.send">Enviar</button></form>
+  </section>
+  <button id="ag-open" type="button" aria-expanded="false" aria-controls="ag-panel">
+    <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><rect x="2" y="4" width="20" height="13" rx="6.5" fill="#fff"/><path d="M7 16l-2 5 6-4z" fill="#fff"/><circle cx="8" cy="10.5" r="1.6" fill="#2d4bf0"/><circle cx="12" cy="10.5" r="1.6" fill="#2d4bf0"/><circle cx="16" cy="10.5" r="1.6" fill="#2d4bf0"/></svg>
+    <span data-i18n="ag.btn">Hablar con Angie</span>
+  </button>
+</div>
+
+<script>
+(function(){
+  'use strict';
+  /* Logo del pie: copia el del encabezado en negativo sobre blanco */
+  var lg = document.querySelector('.logo svg'); var pie = document.querySelector('footer .lg');
+  if (lg && pie) pie.innerHTML = lg.outerHTML;
+  document.getElementById('yr').textContent = new Date().getFullYear();
+
+  var PRECIOS = {
+    ARS: { 'web.m':'$ 64.900', 'web.i':'$ 309.000', 'web.i2':'$ 154.500', 'total.m':'$ 128.900', 'total.i':'$ 639.000', 'total.i2':'$ 319.500' },
+    BRL: { 'web.m':'R$ 199', 'web.i':'R$ 990', 'web.i2':'R$ 495', 'total.m':'R$ 399', 'total.i':'R$ 1.990', 'total.i2':'R$ 995' },
+    USD: { 'web.m':'USD 39', 'web.i':'USD 190', 'web.i2':'USD 95', 'total.m':'USD 79', 'total.i':'USD 390', 'total.i2':'USD 195' }
+  };
+
+  var I18N = {
+es: {
+ 'meta.title':'Agente de voz con IA · DM Global','skip':'Saltar al contenido','brand.prod':'Agente<br>de voz',
+ 'nav.what':'Qué hace','nav.demo':'Demo','nav.how':'Cómo funciona','nav.price':'Precios','nav.faq':'Preguntas','nav.cta':'Hablar con Angie',
+ 'hero.eyebrow':'Nuevo · Agente de voz con IA','hero.title':'Tu negocio atiende el teléfono <span class="hl">las 24 horas</span>',
+ 'hero.lead':'Un asistente de voz que responde consultas, recomienda el servicio adecuado, da turnos, los cambia y cobra. Por teléfono y desde un botón en tu web, en español, portugués e inglés.',
+ 'hero.cta1':'Probar la demo en vivo','hero.cta2':'Hablar con Angie','hero.micro':'Sin permanencia · garantía de 30 días · lo configuramos por ti','hero.art':'Mosaico: teléfono, ondas de voz, agenda y pago',
+ 'strip.1':'Atiende llamadas y la web, día y noche','strip.2':'Agenda real, sin turnos superpuestos','strip.3':'Cobra con Mercado Pago o dLocal Go','strip.4':'Pasa a una persona cuando hace falta',
+ 'what.title':'Todo lo que hoy resuelve tu recepción','what.lead':'Habla con tus clientes con voz natural, entiende lo que piden y lo resuelve con tu agenda y tus precios reales. Nunca inventa: si no sabe algo, deriva.',
+ 'c1.t':'Consultas','c1.p':'Servicios, precios, duración, horarios, dirección y tus preguntas frecuentes.','c1.e1':'¿Cuánto sale la limpieza facial?','c1.e2':'¿Atienden los sábados?',
+ 'c2.t':'Elige el servicio','c2.p':'Escucha lo que necesita la persona y le recomienda el servicio y el profesional adecuados.','c2.e1':'Tengo manchas, ¿qué me conviene?',
+ 'c3.t':'Turnos y cambios','c3.p':'Ofrece horarios libres, reserva, reprograma y cancela según tus reglas. Cada turno tiene su código.','c3.e1':'Pásame el turno al miércoles',
+ 'c4.t':'Pagos','c4.p':'Envía el link de pago, reserva el turno mientras tanto y lo confirma cuando el pago se acredita.','c4.e1':'¿Ya se acreditó mi pago?',
+ 'demo.title':'No te lo contamos: habla con Sofía','demo.lead':'Sofía es la asistente de un centro de estética de ejemplo. Toca el botón, permite el micrófono y háblale como si fueras un cliente.',
+ 'demo.name':'Sofía · Estética Luz','demo.who':'Asistente de voz de demostración','demo.note':'Funciona en Chrome, Edge, Safari y Firefox, en la computadora o el celular. Los turnos de la demo no son reales.',
+ 'try.t':'Prueba decirle…','try.1':'“Hola, ¿cuánto sale la limpieza facial?”','try.2':'“¿Tienen turno el martes a la tarde?”','try.3':'“Resérvalo a nombre de Ana, mi teléfono es…”','try.4':'“Mejor pásamelo al miércoles a la mañana.”','try.5':'“Quiero un peeling, ¿cómo pago?”','try.note':'También en portugués o en inglés: Sofía responde en el idioma en que le hables.',
+ 'how.title':'Cómo funciona','how.lead':'Tus clientes llaman o tocan el botón. El agente conversa; tu agenda y tus cobros se actualizan solos.',
+ 's1.t':'Llama o toca el botón','s1.p':'Por tu número de teléfono o desde el botón de voz en tu sitio web.','s2.t':'Conversa y entiende','s2.p':'Responde con tus servicios, precios y reglas, en el idioma de tu cliente.',
+ 's3.t':'Reserva y cobra','s3.p':'Anota el turno en tu planilla de Google, Google Calendar o Cal.com y envía el link de pago.','s4.t':'Te avisa','s4.p':'Recibes cada turno, cambio, pago y pedido de ayuda. Cada llamada queda registrada.',
+ 'team.title':'Quién te acompaña','team.a.t':'Angie · ventas y atención','team.a.p':'Te explica el servicio, te recomienda el plan, cotiza en tu moneda y te envía el link para contratar. Después sigue siendo tu contacto para cambios, pagos y consultas.',
+ 'team.o.t':'Olivia · puesta en marcha','team.o.p':'Cuando contratas, te envía un formulario seguro para cargar tus servicios, horarios y agenda, configura tu agente, lo prueba contigo y lo deja funcionando.',
+ 'who.title':'Pensado para negocios con turnos','who.1':'Estética y spa','who.2':'Consultorios','who.3':'Odontología','who.4':'Barberías y peluquerías','who.5':'Estudios profesionales','who.6':'Talleres y servicios técnicos','who.7':'Gimnasios y clases','who.8':'Veterinarias',
+ 'price.title':'Precios claros, sin permanencia','price.lead':'Una implementación única y una mensualidad. Puedes cambiar de plan o darte de baja cuando quieras.',
+ 'promo.tag':'Lanzamiento','promo.t':'50% de descuento en la implementación y el primer mes sin cargo para los primeros 10 negocios.',
+ 'p1.t':'Voz Web','p1.for':'Un botón de voz en tu sitio web.','p2.t':'Voz Total','p2.for':'Atiende tu teléfono y tu web.','p2.badge':'Más completo','per':'por mes','setup':'Implementación:','setup.launch':'en el lanzamiento',
+ 'f.1':'Agente de voz con IA en español, portugués e inglés','f.2':'Consultas, recomendación de servicios, turnos, cambios y cancelaciones','f.3':'Agenda conectada: planilla de Google, Google Calendar o Cal.com','f.4':'Links de pago con Mercado Pago o dLocal Go y confirmación automática','f.5':'Avisos de turnos y pagos, y registro de cada conversación','f.6':'Configuración, soporte y ajustes incluidos',
+ 'f.all':'Todo lo de Voz Web, más:','f.7':'Atención de llamadas en tu número de teléfono','f.8':'Transferencia a una persona de tu equipo en horario de atención','f.9':'Envío del link de pago por SMS o WhatsApp durante la llamada','f.10':'El número y los minutos de llamada se pagan aparte, directo al proveedor (Twilio). Te ayudamos a elegirlo.',
+ 'p.cta':'Contratar con Angie','p1.ask':'Hola Angie, me interesa el agente de voz, plan Voz Web.','p2.ask':'Hola Angie, me interesa el agente de voz, plan Voz Total (teléfono y web).',
+ 'fine.1':'Garantía de 30 días: si no quedas conforme, te devolvemos la implementación.','fine.2':'Precios finales en pesos argentinos, reales y dólares. En Argentina pagas con Mercado Pago; en Brasil y el resto de la región, con dLocal Go (tarjeta, Pix y medios locales).','fine.3':'Las comisiones de Mercado Pago o dLocal Go por los cobros a tus clientes corren por tu cuenta, como en cualquier venta.',
+ 'faq.title':'Preguntas frecuentes',
+ 'q1':'¿Suena como un robot?','a1':'No. Usa voces naturales de Google y entiende a la persona aunque hable rápido, cambie de idea o la interrumpa. Pruébalo en la demo.',
+ 'q2':'¿Puede dar precios o turnos equivocados?','a2':'Los precios, los horarios libres y las reglas de cambio salen de tu configuración y de tu agenda, nunca de la IA. Si dos personas piden el mismo horario, a la segunda le ofrece otro. Si algo no está claro, deriva a tu equipo.',
+ 'q3':'¿Qué necesito para empezar?','a3':'Tu lista de servicios con duración y precio, tus horarios, la agenda que ya usas (o una planilla de Google que armamos juntos) y, si quieres cobrar por adelantado, tu cuenta de Mercado Pago o dLocal Go. Olivia te guía paso a paso.',
+ 'q4':'¿Necesito un número de teléfono nuevo?','a4':'Solo con Voz Total. Puede ser un número nuevo o puedes desviar las llamadas de tu línea actual. El número y los minutos se pagan directo al proveedor (Twilio) y te ayudamos a elegir el más conveniente para tu país.',
+ 'q5':'¿En qué idiomas atiende?','a5':'Español latinoamericano, portugués de Brasil e inglés. Responde en el idioma en que le hablan.',
+ 'q6':'¿Quién procesa las conversaciones?','a6':'La voz la procesa Gemini, de Google. Con la cuenta gratuita de Google, Google puede usar las conversaciones para mejorar sus productos; te ayudamos a indicarlo en tu política de privacidad. Si tu negocio lo necesita, se puede usar una cuenta paga de Google, que no las usa. Nunca pide ni guarda datos de tarjetas: el pago siempre se hace por link.',
+ 'q7':'¿Puedo cancelar cuando quiera?','a7':'Sí. No hay permanencia: cambias de plan o te das de baja desde el próximo cobro. Y tienes 30 días de garantía sobre la implementación.',
+ 'ct.title':'¿Lo quieres para tu negocio? Habla con Angie','ct.lead':'Angie conoce el agente de voz al detalle: te responde todo, te recomienda el plan y te ayuda a contratarlo. Después, Olivia se encarga de la puesta en marcha.',
+ 'ct.b1':'Responde al instante, a cualquier hora','ct.b2':'Cotiza en tu moneda: pesos, reales o dólares','ct.b3':'Si lo prefieres, te pasa con una persona del equipo',
+ 'ct.card':'Elige cómo hablar con Angie','ct.chat':'Chatear con Angie ahora','ct.mail':'Escribir a hola@dmglobal.tech','ct.mailnote':'Angie también responde los emails de hola@dmglobal.tech, en español, portugués o inglés.',
+ 'ft.tag':'Agente de voz con IA · una solución de DM Global','ft.priv':'Privacidad','ft.terms':'Términos y reembolsos',
+ 'ag.st':'En línea · responde al instante','ag.ph':'Escribe tu consulta…','ag.send':'Enviar','ag.btn':'Hablar con Angie',
+ 'ag.hola':'¡Hola! Soy Angie, de DM Global. ¿Quieres saber más del agente de voz para tu negocio? Te cuento cómo funciona, cuánto cuesta y cómo contratarlo.',
+ 'ag.q1':'¿Cuánto cuesta?','ag.q2':'¿Qué necesito para empezar?','ag.q3':'Quiero contratarlo','ag.esc':'Escribiendo…','ag.err':'No pude conectarme. Escríbenos a hola@dmglobal.tech','ag.fb':'¡Gracias! Te respondemos a la brevedad.',
+ 'ag.ctx':'[Desde la página del agente de voz con IA, voz.dmglobal.tech] '
+},
+en: {
+ 'meta.title':'AI voice agent · DM Global','skip':'Skip to content','brand.prod':'Voice<br>agent',
+ 'nav.what':'What it does','nav.demo':'Demo','nav.how':'How it works','nav.price':'Pricing','nav.faq':'FAQ','nav.cta':'Talk to Angie',
+ 'hero.eyebrow':'New · AI voice agent','hero.title':'Your business answers the phone <span class="hl">24 hours a day</span>',
+ 'hero.lead':'A voice assistant that answers questions, recommends the right service, books appointments, reschedules them and takes payments. Over the phone and from a button on your website, in English, Spanish and Portuguese.',
+ 'hero.cta1':'Try the live demo','hero.cta2':'Talk to Angie','hero.micro':'No lock-in · 30-day guarantee · we set it up for you','hero.art':'Mosaic: phone, voice waves, calendar and payment',
+ 'strip.1':'Answers calls and your website, day and night','strip.2':'Real calendar, no double bookings','strip.3':'Takes payments with Mercado Pago or dLocal Go','strip.4':'Hands over to a person when needed',
+ 'what.title':'Everything your front desk does today','what.lead':'It talks to your customers with a natural voice, understands what they need and solves it with your real calendar and prices. It never makes things up: if it doesn’t know, it hands over.',
+ 'c1.t':'Questions','c1.p':'Services, prices, duration, opening hours, address and your FAQs.','c1.e1':'How much is a facial?','c1.e2':'Are you open on Saturdays?',
+ 'c2.t':'Picks the service','c2.p':'Listens to what the person needs and recommends the right service and professional.','c2.e1':'I have dark spots, what do you suggest?',
+ 'c3.t':'Bookings and changes','c3.p':'Offers free slots, books, reschedules and cancels following your rules. Every booking gets a code.','c3.e1':'Can you move it to Wednesday?',
+ 'c4.t':'Payments','c4.p':'Sends the payment link, holds the slot meanwhile and confirms it once the payment clears.','c4.e1':'Did my payment go through?',
+ 'demo.title':'Don’t take our word for it: talk to Sofía','demo.lead':'Sofía is the assistant of a sample beauty clinic. Tap the button, allow the microphone and talk to her as if you were a customer.',
+ 'demo.name':'Sofía · Estética Luz','demo.who':'Demo voice assistant','demo.note':'Works in Chrome, Edge, Safari and Firefox, on computer or phone. Demo bookings are not real.',
+ 'try.t':'Try saying…','try.1':'“Hi, how much is a facial?”','try.2':'“Do you have anything Tuesday afternoon?”','try.3':'“Book it for Ana, my phone number is…”','try.4':'“Actually, move it to Wednesday morning.”','try.5':'“I’d like a peel, how do I pay?”','try.note':'Also in Spanish or Portuguese: Sofía answers in the language you speak.',
+ 'how.title':'How it works','how.lead':'Your customers call or tap the button. The agent talks; your calendar and payments update themselves.',
+ 's1.t':'They call or tap','s1.p':'Through your phone number or the voice button on your website.','s2.t':'It talks and understands','s2.p':'Answers with your services, prices and rules, in your customer’s language.',
+ 's3.t':'It books and charges','s3.p':'Writes the booking into your Google Sheet, Google Calendar or Cal.com and sends the payment link.','s4.t':'It keeps you posted','s4.p':'You get every booking, change, payment and request for help. Every call is logged.',
+ 'team.title':'Who’s with you','team.a.t':'Angie · sales and support','team.a.p':'Explains the service, recommends a plan, quotes in your currency and sends you the link to sign up. Afterwards she remains your contact for changes, payments and questions.',
+ 'team.o.t':'Olivia · setup','team.o.p':'Once you sign up, she sends you a secure form to enter your services, hours and calendar, configures your agent, tests it with you and gets it running.',
+ 'who.title':'Built for appointment-based businesses','who.1':'Beauty and spa','who.2':'Medical offices','who.3':'Dental clinics','who.4':'Barbers and salons','who.5':'Professional firms','who.6':'Repair shops and technicians','who.7':'Gyms and classes','who.8':'Vets',
+ 'price.title':'Clear pricing, no lock-in','price.lead':'A one-time setup and a monthly fee. Change plans or cancel whenever you want.',
+ 'promo.tag':'Launch','promo.t':'50% off setup and the first month free for the first 10 businesses.',
+ 'p1.t':'Voz Web','p1.for':'A voice button on your website.','p2.t':'Voz Total','p2.for':'Answers your phone and your website.','p2.badge':'Most complete','per':'per month','setup':'Setup:','setup.launch':'at launch',
+ 'f.1':'AI voice agent in English, Spanish and Portuguese','f.2':'Questions, service recommendations, bookings, changes and cancellations','f.3':'Connected calendar: Google Sheets, Google Calendar or Cal.com','f.4':'Payment links with Mercado Pago or dLocal Go and automatic confirmation','f.5':'Booking and payment alerts, and a log of every conversation','f.6':'Setup, support and tweaks included',
+ 'f.all':'Everything in Voz Web, plus:','f.7':'Answers calls on your phone number','f.8':'Transfers to someone on your team during business hours','f.9':'Sends the payment link by SMS or WhatsApp during the call','f.10':'The phone number and call minutes are paid separately, directly to the provider (Twilio). We help you choose.',
+ 'p.cta':'Sign up with Angie','p1.ask':'Hi Angie, I’m interested in the voice agent, Voz Web plan.','p2.ask':'Hi Angie, I’m interested in the voice agent, Voz Total plan (phone and web).',
+ 'fine.1':'30-day guarantee: if you’re not happy, we refund the setup.','fine.2':'Final prices in Argentine pesos, Brazilian reais and US dollars. In Argentina you pay with Mercado Pago; in Brazil and the rest of the region, with dLocal Go (cards, Pix and local methods).','fine.3':'Mercado Pago or dLocal Go fees on your customers’ payments are on you, as with any sale.',
+ 'faq.title':'Frequently asked questions',
+ 'q1':'Does it sound like a robot?','a1':'No. It uses Google’s natural voices and understands people even when they talk fast, change their mind or interrupt. Try it in the demo.',
+ 'q2':'Can it quote wrong prices or times?','a2':'Prices, free slots and change rules come from your settings and your calendar, never from the AI. If two people ask for the same slot, the second one gets other options. If something is unclear, it hands over to your team.',
+ 'q3':'What do I need to get started?','a3':'Your list of services with duration and price, your hours, the calendar you already use (or a Google Sheet we set up together) and, if you want to charge upfront, your Mercado Pago or dLocal Go account. Olivia guides you step by step.',
+ 'q4':'Do I need a new phone number?','a4':'Only with Voz Total. It can be a new number or you can forward calls from your current line. The number and minutes are paid directly to the provider (Twilio) and we help you choose the best option for your country.',
+ 'q5':'Which languages does it speak?','a5':'Latin American Spanish, Brazilian Portuguese and English. It answers in the language it’s spoken to.',
+ 'q6':'Who processes the conversations?','a6':'Voice is processed by Google’s Gemini. With a free Google account, Google may use conversations to improve its products; we help you state this in your privacy policy. If your business needs it, a paid Google account that doesn’t use them is also an option. It never asks for or stores card details: payment always goes through a link.',
+ 'q7':'Can I cancel anytime?','a7':'Yes. There’s no lock-in: change plans or cancel from the next billing date. And the setup has a 30-day guarantee.',
+ 'ct.title':'Want it for your business? Talk to Angie','ct.lead':'Angie knows the voice agent inside out: she answers every question, recommends a plan and helps you sign up. Then Olivia takes care of the setup.',
+ 'ct.b1':'Replies instantly, any time','ct.b2':'Quotes in your currency: pesos, reais or dollars','ct.b3':'If you prefer, she connects you with a person on the team',
+ 'ct.card':'Choose how to reach Angie','ct.chat':'Chat with Angie now','ct.mail':'Email hola@dmglobal.tech','ct.mailnote':'Angie also answers emails sent to hola@dmglobal.tech, in English, Spanish or Portuguese.',
+ 'ft.tag':'AI voice agent · a DM Global solution','ft.priv':'Privacy','ft.terms':'Terms and refunds',
+ 'ag.st':'Online · replies instantly','ag.ph':'Type your message…','ag.send':'Send','ag.btn':'Talk to Angie',
+ 'ag.hola':'Hi! I’m Angie from DM Global. Want to know more about the voice agent for your business? I can tell you how it works, what it costs and how to sign up.',
+ 'ag.q1':'How much is it?','ag.q2':'What do I need to start?','ag.q3':'I want to sign up','ag.esc':'Typing…','ag.err':'I couldn’t connect. Email us at hola@dmglobal.tech','ag.fb':'Thanks! We’ll get back to you shortly.',
+ 'ag.ctx':'[From the AI voice agent page, voz.dmglobal.tech] '
+},
+pt: {
+ 'meta.title':'Agente de voz com IA · DM Global','skip':'Pular para o conteúdo','brand.prod':'Agente<br>de voz',
+ 'nav.what':'O que faz','nav.demo':'Demo','nav.how':'Como funciona','nav.price':'Preços','nav.faq':'Dúvidas','nav.cta':'Falar com a Angie',
+ 'hero.eyebrow':'Novo · Agente de voz com IA','hero.title':'Seu negócio atende o telefone <span class="hl">24 horas por dia</span>',
+ 'hero.lead':'Um assistente de voz que responde dúvidas, recomenda o serviço certo, agenda horários, remarca e cobra. Por telefone e por um botão no seu site, em português, espanhol e inglês.',
+ 'hero.cta1':'Testar a demo ao vivo','hero.cta2':'Falar com a Angie','hero.micro':'Sem fidelidade · garantia de 30 dias · nós configuramos para você','hero.art':'Mosaico: telefone, ondas de voz, agenda e pagamento',
+ 'strip.1':'Atende ligações e o site, dia e noite','strip.2':'Agenda real, sem horários duplicados','strip.3':'Cobra com Mercado Pago ou dLocal Go (Pix)','strip.4':'Passa para uma pessoa quando precisa',
+ 'what.title':'Tudo o que a sua recepção resolve hoje','what.lead':'Conversa com seus clientes com voz natural, entende o que pedem e resolve com a sua agenda e os seus preços reais. Nunca inventa: se não sabe, encaminha.',
+ 'c1.t':'Dúvidas','c1.p':'Serviços, preços, duração, horários, endereço e as suas perguntas frequentes.','c1.e1':'Quanto custa a limpeza de pele?','c1.e2':'Vocês atendem aos sábados?',
+ 'c2.t':'Escolhe o serviço','c2.p':'Escuta o que a pessoa precisa e recomenda o serviço e o profissional certos.','c2.e1':'Tenho manchas, o que você recomenda?',
+ 'c3.t':'Horários e remarcações','c3.p':'Oferece horários livres, agenda, remarca e cancela seguindo as suas regras. Cada agendamento tem um código.','c3.e1':'Pode passar para quarta-feira?',
+ 'c4.t':'Pagamentos','c4.p':'Envia o link de pagamento, segura o horário enquanto isso e confirma quando o pagamento é aprovado.','c4.e1':'Meu pagamento já caiu?',
+ 'demo.title':'Não precisa acreditar na gente: fale com a Sofía','demo.lead':'A Sofía é a assistente de uma clínica de estética de exemplo. Toque no botão, permita o microfone e fale com ela como se fosse um cliente.',
+ 'demo.name':'Sofía · Estética Luz','demo.who':'Assistente de voz de demonstração','demo.note':'Funciona no Chrome, Edge, Safari e Firefox, no computador ou no celular. Os agendamentos da demo não são reais.',
+ 'try.t':'Experimente dizer…','try.1':'“Oi, quanto custa a limpeza de pele?”','try.2':'“Tem horário na terça à tarde?”','try.3':'“Marca no nome da Ana, meu telefone é…”','try.4':'“Melhor passar para quarta de manhã.”','try.5':'“Quero um peeling, como eu pago?”','try.note':'Também em espanhol ou inglês: a Sofía responde no idioma em que você falar.',
+ 'how.title':'Como funciona','how.lead':'Seus clientes ligam ou tocam no botão. O agente conversa; sua agenda e suas cobranças se atualizam sozinhas.',
+ 's1.t':'Ligam ou tocam no botão','s1.p':'Pelo seu número de telefone ou pelo botão de voz no seu site.','s2.t':'Conversa e entende','s2.p':'Responde com os seus serviços, preços e regras, no idioma do cliente.',
+ 's3.t':'Agenda e cobra','s3.p':'Registra o horário na sua planilha do Google, no Google Agenda ou no Cal.com e envia o link de pagamento.','s4.t':'Avisa você','s4.p':'Você recebe cada agendamento, mudança, pagamento e pedido de ajuda. Cada ligação fica registrada.',
+ 'team.title':'Quem acompanha você','team.a.t':'Angie · vendas e atendimento','team.a.p':'Explica o serviço, recomenda o plano, faz o orçamento na sua moeda e envia o link para contratar. Depois continua sendo o seu contato para mudanças, pagamentos e dúvidas.',
+ 'team.o.t':'Olivia · implantação','team.o.p':'Quando você contrata, ela envia um formulário seguro para você informar seus serviços, horários e agenda, configura o seu agente, testa com você e deixa tudo funcionando.',
+ 'who.title':'Feito para negócios com agendamento','who.1':'Estética e spa','who.2':'Consultórios','who.3':'Odontologia','who.4':'Barbearias e salões','who.5':'Escritórios profissionais','who.6':'Oficinas e assistência técnica','who.7':'Academias e aulas','who.8':'Veterinárias',
+ 'price.title':'Preços claros, sem fidelidade','price.lead':'Uma implantação única e uma mensalidade. Você pode mudar de plano ou cancelar quando quiser.',
+ 'promo.tag':'Lançamento','promo.t':'50% de desconto na implantação e o primeiro mês grátis para os 10 primeiros negócios.',
+ 'p1.t':'Voz Web','p1.for':'Um botão de voz no seu site.','p2.t':'Voz Total','p2.for':'Atende o seu telefone e o seu site.','p2.badge':'Mais completo','per':'por mês','setup':'Implantação:','setup.launch':'no lançamento',
+ 'f.1':'Agente de voz com IA em português, espanhol e inglês','f.2':'Dúvidas, recomendação de serviços, agendamentos, remarcações e cancelamentos','f.3':'Agenda conectada: planilha do Google, Google Agenda ou Cal.com','f.4':'Links de pagamento com Mercado Pago ou dLocal Go e confirmação automática','f.5':'Avisos de agendamentos e pagamentos, e registro de cada conversa','f.6':'Configuração, suporte e ajustes incluídos',
+ 'f.all':'Tudo do Voz Web, e mais:','f.7':'Atendimento de ligações no seu número de telefone','f.8':'Transferência para uma pessoa da sua equipe no horário de atendimento','f.9':'Envio do link de pagamento por SMS ou WhatsApp durante a ligação','f.10':'O número e os minutos de ligação são pagos à parte, direto ao provedor (Twilio). Ajudamos você a escolher.',
+ 'p.cta':'Contratar com a Angie','p1.ask':'Oi Angie, tenho interesse no agente de voz, plano Voz Web.','p2.ask':'Oi Angie, tenho interesse no agente de voz, plano Voz Total (telefone e site).',
+ 'fine.1':'Garantia de 30 dias: se você não ficar satisfeito, devolvemos a implantação.','fine.2':'Preços finais em pesos argentinos, reais e dólares. No Brasil você paga com dLocal Go (cartão, Pix e meios locais); na Argentina, com Mercado Pago.','fine.3':'As taxas do Mercado Pago ou da dLocal Go sobre as cobranças dos seus clientes ficam por sua conta, como em qualquer venda.',
+ 'faq.title':'Perguntas frequentes',
+ 'q1':'Parece um robô?','a1':'Não. Usa vozes naturais do Google e entende a pessoa mesmo quando ela fala rápido, muda de ideia ou interrompe. Teste na demo.',
+ 'q2':'Pode passar preços ou horários errados?','a2':'Os preços, os horários livres e as regras de remarcação vêm da sua configuração e da sua agenda, nunca da IA. Se duas pessoas pedem o mesmo horário, a segunda recebe outras opções. Se algo não estiver claro, encaminha para a sua equipe.',
+ 'q3':'Do que eu preciso para começar?','a3':'Sua lista de serviços com duração e preço, seus horários, a agenda que você já usa (ou uma planilha do Google que montamos juntos) e, se quiser cobrar antecipado, sua conta do Mercado Pago ou da dLocal Go. A Olivia guia você passo a passo.',
+ 'q4':'Preciso de um número de telefone novo?','a4':'Só no Voz Total. Pode ser um número novo ou você pode desviar as ligações da sua linha atual. O número e os minutos são pagos direto ao provedor (Twilio) e ajudamos você a escolher a melhor opção para o seu país.',
+ 'q5':'Em quais idiomas atende?','a5':'Português do Brasil, espanhol latino-americano e inglês. Responde no idioma em que falam com ele.',
+ 'q6':'Quem processa as conversas?','a6':'A voz é processada pelo Gemini, do Google. Com a conta gratuita do Google, o Google pode usar as conversas para melhorar os seus produtos; ajudamos você a informar isso na sua política de privacidade. Se o seu negócio precisar, dá para usar uma conta paga do Google, que não as usa. Nunca pede nem guarda dados de cartão: o pagamento é sempre por link.',
+ 'q7':'Posso cancelar quando quiser?','a7':'Sim. Não há fidelidade: você muda de plano ou cancela a partir da próxima cobrança. E tem 30 dias de garantia sobre a implantação.',
+ 'ct.title':'Quer para o seu negócio? Fale com a Angie','ct.lead':'A Angie conhece o agente de voz em detalhes: responde tudo, recomenda o plano e ajuda você a contratar. Depois, a Olivia cuida da implantação.',
+ 'ct.b1':'Responde na hora, a qualquer momento','ct.b2':'Orçamento na sua moeda: reais, pesos ou dólares','ct.b3':'Se preferir, passa você para uma pessoa da equipe',
+ 'ct.card':'Escolha como falar com a Angie','ct.chat':'Conversar com a Angie agora','ct.mail':'Escrever para hola@dmglobal.tech','ct.mailnote':'A Angie também responde os e-mails enviados para hola@dmglobal.tech, em português, espanhol ou inglês.',
+ 'ft.tag':'Agente de voz com IA · uma solução DM Global','ft.priv':'Privacidade','ft.terms':'Termos e reembolsos',
+ 'ag.st':'Online · responde na hora','ag.ph':'Escreva sua mensagem…','ag.send':'Enviar','ag.btn':'Falar com a Angie',
+ 'ag.hola':'Olá! Sou a Angie, da DM Global. Quer saber mais sobre o agente de voz para o seu negócio? Conto como funciona, quanto custa e como contratar.',
+ 'ag.q1':'Quanto custa?','ag.q2':'Do que preciso para começar?','ag.q3':'Quero contratar','ag.esc':'Digitando…','ag.err':'Não consegui conectar. Escreva para hola@dmglobal.tech','ag.fb':'Obrigado! Respondemos em breve.',
+ 'ag.ctx':'[Da página do agente de voz com IA, voz.dmglobal.tech] '
+}
+  };
+
+  var $ = function (s, r) { return (r || document).querySelector(s); };
+  var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
+  var lang = 'es';
+  function t(k) { return (I18N[lang] && I18N[lang][k]) || I18N.es[k] || ''; }
+
+  function aplicarIdioma(l) {
+    lang = I18N[l] ? l : 'es';
+    document.documentElement.lang = lang === 'pt' ? 'pt-BR' : lang;
+    document.title = t('meta.title');
+    $$('[data-i18n]').forEach(function (el) { el.textContent = t(el.getAttribute('data-i18n')); });
+    $$('[data-i18n-html]').forEach(function (el) { el.innerHTML = t(el.getAttribute('data-i18n-html')); });
+    $$('[data-i18n-aria]').forEach(function (el) { el.setAttribute('aria-label', t(el.getAttribute('data-i18n-aria'))); });
+    $$('.langs button').forEach(function (b) { b.setAttribute('aria-current', String(b.getAttribute('data-lang') === lang)); });
+    $('#ag-in').placeholder = t('ag.ph');
+    try { localStorage.setItem('dmv_lang', lang); } catch (e) {}
+    var u = new URL(location.href); u.searchParams.set('lang', lang); history.replaceState(null, '', u);
+    rapidas();
+  }
+  $$('.langs button').forEach(function (b) { b.addEventListener('click', function () { aplicarIdioma(b.getAttribute('data-lang')); }); });
+
+  function monedaInicial() {
+    var tz = ''; try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (e) {}
+    if (/^America\/Argentina\//.test(tz) || tz === 'America/Buenos_Aires') return 'ARS';
+    if (/^America\/(Sao_Paulo|Bahia|Fortaleza|Recife|Belem|Manaus|Cuiaba|Campo_Grande|Porto_Velho|Boa_Vista|Rio_Branco|Maceio|Araguaina|Santarem|Noronha)/.test(tz)) return 'BRL';
+    return lang === 'pt' ? 'BRL' : 'USD';
+  }
+  function aplicarMoneda(m) {
+    var p = PRECIOS[m] || PRECIOS.USD;
+    $$('[data-price]').forEach(function (el) { el.textContent = p[el.getAttribute('data-price')]; });
+    $$('.cur button').forEach(function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-cur') === m)); });
+    try { localStorage.setItem('dmv_cur', m); } catch (e) {}
+  }
+  $$('.cur button').forEach(function (b) { b.addEventListener('click', function () { aplicarMoneda(b.getAttribute('data-cur')); }); });
+
+  // ---------- Chat con Angie (pasa por el servidor del agente de voz) ----------
+  var panel = $('#ag-panel'), log = $('#ag-log'), form = $('#ag-form'), input = $('#ag-in'), abrir = $('#ag-open');
+  var sesion; try { sesion = localStorage.getItem('dmv_session'); } catch (e) {}
+  if (!sesion) { sesion = 'voz-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 9); try { localStorage.setItem('dmv_session', sesion); } catch (e) {} }
+  var primerMensaje = true;
+
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function linkify(s) { return esc(s).replace(/(https?:\/\/[^\s<]+[^\s<.,;:!?)])/g, '<a href="$1" target="_blank" rel="noopener">$1</a>'); }
+  function burbuja(texto, quien, html) {
+    var d = document.createElement('div'); d.className = 'm ' + quien;
+    if (html) d.innerHTML = html; else d.innerHTML = linkify(texto);
+    log.appendChild(d); log.scrollTop = log.scrollHeight; return d;
+  }
+  function rapidas() {
+    var q = $('#ag-quick'); q.innerHTML = '';
+    if (!primerMensaje) return;
+    ['ag.q1', 'ag.q2', 'ag.q3'].forEach(function (k) {
+      var b = document.createElement('button'); b.type = 'button'; b.textContent = t(k);
+      b.addEventListener('click', function () { enviar(t(k)); }); q.appendChild(b);
+    });
+  }
+  function abrirAngie(mensaje) {
+    if (panel.hidden) {
+      panel.hidden = false; abrir.setAttribute('aria-expanded', 'true');
+      if (!log.children.length) burbuja(t('ag.hola'), 'a');
+      rapidas();
+    }
+    if (mensaje) enviar(mensaje); else input.focus();
+  }
+  function cerrar() { panel.hidden = true; abrir.setAttribute('aria-expanded', 'false'); abrir.focus(); }
+  abrir.addEventListener('click', function () { if (panel.hidden) abrirAngie(); else cerrar(); });
+  $('#ag-close').addEventListener('click', cerrar);
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !panel.hidden) cerrar(); });
+  $$('[data-open-angie]').forEach(function (b) {
+    b.addEventListener('click', function () { var k = b.getAttribute('data-angie-msg'); abrirAngie(k ? t(k) : null); });
+  });
+
+  function enviar(txt) {
+    txt = String(txt || '').trim(); if (!txt) return;
+    burbuja(txt, 'u');
+    var contexto = primerMensaje ? t('ag.ctx') : '';
+    primerMensaje = false; rapidas();
+    var boton = form.querySelector('button'); boton.disabled = true;
+    var esp = burbuja('', 'a', '<span class="typing" aria-label="' + esc(t('ag.esc')) + '"><span></span><span></span><span></span></span>');
+    fetch('/angie', { method: 'POST', body: new URLSearchParams({ canal: 'web', sessionId: sesion, mensaje: contexto + txt, idioma: lang }) })
+      .then(function (r) { return r.json(); })
+      .then(function (j) { esp.innerHTML = linkify(j.reply || t('ag.fb')); })
+      .catch(function () { esp.innerHTML = linkify(t('ag.err')); })
+      .finally(function () { boton.disabled = false; input.focus(); log.scrollTop = log.scrollHeight; });
+  }
+  form.addEventListener('submit', function (e) { e.preventDefault(); var v = input.value; input.value = ''; enviar(v); });
+
+  // ---------- Inicio ----------
+  var pedido = new URL(location.href).searchParams.get('lang');
+  var guardado; try { guardado = localStorage.getItem('dmv_lang'); } catch (e) {}
+  var nav = (navigator.language || 'es').slice(0, 2).toLowerCase();
+  aplicarIdioma(pedido || guardado || (I18N[nav] ? nav : 'es'));
+  var cur; try { cur = localStorage.getItem('dmv_cur'); } catch (e) {}
+  aplicarMoneda(PRECIOS[cur] ? cur : monedaInicial());
+})();
+</script>
+<script src="/widget.js" data-negocio="demo" data-contenedor="#voz-demo" data-color="#ffc23d" data-color-texto="#1b1f3b" data-texto-i18n="true" async></script>
+</body>
+</html>

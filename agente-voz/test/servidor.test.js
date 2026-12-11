@@ -54,6 +54,10 @@ before(async () => {
   globalThis.fetch = async (url, op) => {
     const u = String(url);
     if (u.startsWith(BASE)) return fetchReal(url, op);
+    if (u.includes('/webhook/ventas-agente')) {
+      const b = new URLSearchParams(op.body.toString());
+      return new Response(JSON.stringify({ reply: `Angie recibió: ${b.get('mensaje')} (${b.get('idioma')})` }), { status: 200 });
+    }
     if (u.includes('api.mercadopago.com/v1/payments/999')) {
       const codigo = Object.keys(almacenDe('demo').datos.turnos)[0];
       return new Response(JSON.stringify({ id: 999, status: 'approved', external_reference: `demo:${codigo}`, transaction_amount: 42000, currency_id: 'ARS' }), { status: 200 });
@@ -185,4 +189,15 @@ test('administración: alta, consulta enmascarada y pausa de un cliente', async 
   assert.equal(uno.pagos.mercadopago.access_token, 'APP_…');
   await fetch(`${BASE}/admin/clientes/barberia-norte`, { method: 'DELETE', headers: aut });
   assert.equal((await fetch(`${BASE}/demo/barberia-norte`)).status, 404);
+});
+
+test('página de promoción y chat con Angie a través del servidor', async () => {
+  const html = await (await fetch(`${BASE}/`)).text();
+  assert.match(html, /Agente de voz con IA/);
+  assert.match(html, /data-negocio="demo"/);
+  for (const l of ['es', 'en', 'pt']) assert.match(html, new RegExp(`\\n${l}: \\{`));
+  const r = await (await fetch(`${BASE}/angie`, { method: 'POST', body: new URLSearchParams({ sessionId: 'voz-prueba', mensaje: 'hola', idioma: 'pt' }) })).json();
+  assert.equal(r.reply, 'Angie recibió: hola (pt)');
+  const vacio = await fetch(`${BASE}/angie`, { method: 'POST', body: new URLSearchParams({ sessionId: 'x' }) });
+  assert.equal(vacio.status, 400);
 });

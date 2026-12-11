@@ -11,14 +11,21 @@
   var WS_URL = (BASE.protocol === 'https:' ? 'wss://' : 'ws://') + BASE.host + '/web/' + NEGOCIO;
   var COLOR = script.getAttribute('data-color') || '#0f766e';
   var IZQ = script.getAttribute('data-posicion') === 'izquierda';
-  var lang = (navigator.language || 'es').slice(0, 2);
-  var T = {
-    es: { hablar: 'Hablar con el asistente', conectando: 'Conectando…', escuchando: 'Te escucho. Hablá cuando quieras.', cortar: 'Terminar', mic: 'Necesito permiso para usar el micrófono.', error: 'No se pudo conectar. Probá de nuevo.', fin: 'Conversación terminada.', pagar: 'Pagar', vos: 'Tú' },
+  var TEXTOS = {
+    es: { hablar: 'Hablar con el asistente', conectando: 'Conectando…', escuchando: 'Te escucho. Habla cuando quieras.', cortar: 'Terminar', mic: 'Necesito permiso para usar el micrófono.', error: 'No se pudo conectar. Prueba de nuevo.', fin: 'Conversación terminada.', pagar: 'Pagar', vos: 'Tú' },
     pt: { hablar: 'Falar com o assistente', conectando: 'Conectando…', escuchando: 'Estou ouvindo. Pode falar.', cortar: 'Encerrar', mic: 'Preciso de permissão para usar o microfone.', error: 'Não foi possível conectar. Tente de novo.', fin: 'Conversa encerrada.', pagar: 'Pagar', vos: 'Você' },
     en: { hablar: 'Talk to the assistant', conectando: 'Connecting…', escuchando: "I'm listening. Go ahead.", cortar: 'End', mic: 'I need permission to use the microphone.', error: 'Could not connect. Please try again.', fin: 'Conversation ended.', pagar: 'Pay', vos: 'You' }
-  }[lang] || null;
-  T = T || { hablar: 'Hablar con el asistente', conectando: 'Conectando…', escuchando: 'Te escucho. Hablá cuando quieras.', cortar: 'Terminar', mic: 'Necesito permiso para usar el micrófono.', error: 'No se pudo conectar. Probá de nuevo.', fin: 'Conversación terminada.', pagar: 'Pagar', vos: 'Tú' };
-  var TEXTO = script.getAttribute('data-texto') || T.hablar;
+  };
+  function idiomaActual() {
+    var l = (document.documentElement.getAttribute('lang') || navigator.language || 'es').slice(0, 2).toLowerCase();
+    return TEXTOS[l] ? l : 'es';
+  }
+  var lang = idiomaActual();
+  var T = TEXTOS[lang];
+  var TEXTO_FIJO = script.getAttribute('data-texto');
+  var TEXTO = TEXTO_FIJO || T.hablar;
+  var COLOR_TEXTO = script.getAttribute('data-color-texto') || '#fff';
+  var ALINEAR = script.getAttribute('data-alinear');
 
   // ---------- interfaz ----------
   var host = document.createElement('div');
@@ -29,8 +36,8 @@
   raiz.innerHTML =
     '<style>' +
     ':host{all:initial}' +
-    '.w{' + (fijo ? 'position:fixed;bottom:20px;' + (IZQ ? 'left' : 'right') + ':20px;z-index:2147483000;' : '') + 'font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;display:flex;flex-direction:column;align-items:' + (fijo ? (IZQ ? 'flex-start' : 'flex-end') : 'center') + ';gap:10px}' +
-    '.b{display:flex;align-items:center;gap:10px;border:0;border-radius:999px;padding:14px 20px;background:' + COLOR + ';color:#fff;font-size:15px;font-weight:600;cursor:pointer;box-shadow:0 6px 20px rgba(0,0,0,.18)}' +
+    '.w{' + (fijo ? 'position:fixed;bottom:20px;' + (IZQ ? 'left' : 'right') + ':20px;z-index:2147483000;' : '') + 'font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;display:flex;flex-direction:column;align-items:' + (fijo ? (IZQ ? 'flex-start' : 'flex-end') : (ALINEAR === 'centro' ? 'center' : 'flex-start')) + ';gap:10px}' +
+    '.b{display:flex;align-items:center;gap:10px;border:0;border-radius:999px;padding:14px 20px;background:' + COLOR + ';color:' + COLOR_TEXTO + ';font-size:15px;font-weight:600;cursor:pointer;box-shadow:0 6px 20px rgba(0,0,0,.18)}' +
     '.b:focus-visible{outline:3px solid #fff;outline-offset:2px}' +
     '.b svg{width:20px;height:20px;flex:none}' +
     '.b.on{background:#b91c1c}' +
@@ -43,7 +50,7 @@
     '@keyframes l{50%{opacity:.35}}' +
     '.t{max-height:150px;overflow:auto;color:#4b5563;font-size:13px}' +
     '.t p{margin:4px 0}.t b{color:#111827}' +
-    '.k{display:inline-block;margin-top:10px;padding:10px 14px;border-radius:8px;background:' + COLOR + ';color:#fff;text-decoration:none;font-weight:600}' +
+    '.k{display:inline-block;margin-top:10px;padding:10px 14px;border-radius:8px;background:#2d4bf0;color:#fff;text-decoration:none;font-weight:600}' +
     '</style>' +
     '<div class="w"><div class="p" role="status" aria-live="polite"><div class="e"><span class="o"></span><span class="s"></span></div><div class="t"></div><div class="l"></div></div>' +
     '<button class="b" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></svg><span class="x"></span></button></div>';
@@ -160,4 +167,12 @@
   }
 
   boton.addEventListener('click', function () { if (activo) terminar(T.fin); else empezar(); });
+  if (window.MutationObserver) {
+    new MutationObserver(function () {
+      var l = idiomaActual(); if (l === lang) return;
+      lang = l; T = TEXTOS[lang];
+      if (!TEXTO_FIJO) TEXTO = T.hablar;
+      if (!activo) etiqueta.textContent = TEXTO;
+    }).observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] });
+  }
 })();

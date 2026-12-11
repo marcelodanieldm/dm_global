@@ -95,6 +95,13 @@ const servidor = http.createServer(async (req, res) => {
       return responder(res, 200, { ok: true, negocios: negocios().map(n => n.id), llamadas_activas: [...activas.values()].reduce((a, s) => a + s.size, 0) });
     }
 
+    if (req.method === 'GET' && (url.pathname === '/' || url.pathname === '/index.html')) {
+      const html = fs.readFileSync(path.join(RAIZ, 'public', 'promo.html'));
+      return responder(res, 200, html, 'text/html; charset=utf-8', { 'cache-control': 'public, max-age=300' });
+    }
+
+    if (req.method === 'POST' && url.pathname === '/angie') return await puenteAngie(req, res);
+
     if (url.pathname === '/widget.js') {
       const js = fs.readFileSync(path.join(RAIZ, 'public', 'widget.js'));
       return responder(res, 200, js, 'application/javascript; charset=utf-8', { ...cors(), 'cache-control': 'public, max-age=300' });
@@ -125,6 +132,39 @@ const servidor = http.createServer(async (req, res) => {
     if (!res.headersSent) responder(res, 500, { error: 'error interno' });
   }
 });
+
+// ---------- chat con Angie desde la página de promoción ----------
+// El webhook de Angie solo acepta navegadores desde dmglobal.tech (CORS), así que la página
+// le habla a este servidor y este se lo pasa a n8n.
+const ANGIE_WEBHOOK = process.env.ANGIE_WEBHOOK || 'https://n8n.dmglobal.tech/webhook/ventas-agente';
+const intentosAngie = new Map();
+
+async function puenteAngie(req, res) {
+  const ip = ipDe(req);
+  const ahora = Date.now();
+  const lista = (intentosAngie.get(ip) || []).filter(t => ahora - t < 10 * 60000);
+  if (lista.length >= 25) return responder(res, 429, { reply: 'Demasiados mensajes seguidos. Escríbenos a hola@dmglobal.tech' });
+  lista.push(ahora); intentosAngie.set(ip, lista);
+  let p;
+  try { p = parsear(await leerCuerpo(req, 8000), req.headers['content-type'] || ''); } catch { return responder(res, 400, { reply: '' }); }
+  const mensaje = String(p.mensaje || '').slice(0, 1200).trim();
+  const sessionId = String(p.sessionId || '').replace(/[^\w-]/g, '').slice(0, 60);
+  const idioma = ['es', 'pt', 'en'].includes(p.idioma) ? p.idioma : 'es';
+  if (!mensaje || !sessionId) return responder(res, 400, { reply: '' });
+  try {
+    const r = await fetch(ANGIE_WEBHOOK, {
+      method: 'POST',
+      headers: { 'content-type': 'application/x-www-form-urlencoded', 'x-forwarded-for': ip, 'x-origen': 'voz.dmglobal.tech' },
+      body: new URLSearchParams({ canal: 'web', sessionId, mensaje, idioma }),
+      signal: AbortSignal.timeout(45000),
+    });
+    const j = await r.json().catch(() => ({}));
+    return responder(res, 200, { reply: typeof j.reply === 'string' ? j.reply : '' });
+  } catch (e) {
+    console.error(`[angie] ${e.message}`);
+    return responder(res, 502, { reply: '' });
+  }
+}
 
 // ---------- administración (la usa Olivia desde n8n para dar de alta, cambiar o pausar clientes) ----------
 
