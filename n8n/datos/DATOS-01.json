@@ -1,0 +1,667 @@
+{
+ "name": "DATOS-01 · Tablas de Angie en Google Sheets (reemplazo de Airtable)",
+ "nodes": [
+  {
+   "parameters": {
+    "content": "## DATOS · Tablas de Angie en Google Sheets\nReemplaza a Airtable con la misma forma de pedido y respuesta.\nURL: https://n8n.dmglobal.tech/webhook/datos?t=Tabla[/recId] (GET buscar, POST crear, PATCH actualizar/upsert).\nProtegido con la credencial \"Airtable Token\" (el mismo encabezado que ya mandan los flujos).\nPlanilla: \"DM Global — Datos de Angie (ventas)\" en la carpeta DM Global.",
+    "height": 260,
+    "width": 520
+   },
+   "id": "12019d1e-89f0-4bf5-9a3c-fddf83ce2da5",
+   "name": "Nota",
+   "type": "n8n-nodes-base.stickyNote",
+   "typeVersion": 1,
+   "position": [
+    -200,
+    -260
+   ]
+  },
+  {
+   "parameters": {
+    "httpMethod": "GET",
+    "path": "datos",
+    "authentication": "headerAuth",
+    "responseMode": "responseNode",
+    "options": {}
+   },
+   "id": "02422b5e-74db-4f72-8ab6-f173b98a265d",
+   "name": "GET datos",
+   "type": "n8n-nodes-base.webhook",
+   "typeVersion": 2,
+   "position": [
+    0,
+    0
+   ],
+   "webhookId": "58abc4d1-579e-4b59-9223-68458872f011",
+   "credentials": {
+    "httpHeaderAuth": {
+     "id": "sAUN3rEPwQulSdL1",
+     "name": "Airtable Token"
+    }
+   }
+  },
+  {
+   "parameters": {
+    "httpMethod": "POST",
+    "path": "datos",
+    "authentication": "headerAuth",
+    "responseMode": "responseNode",
+    "options": {}
+   },
+   "id": "e8129ac1-5214-45b8-936f-a8373165f6e3",
+   "name": "POST datos",
+   "type": "n8n-nodes-base.webhook",
+   "typeVersion": 2,
+   "position": [
+    0,
+    160
+   ],
+   "webhookId": "e5a083f2-cf7b-4f9c-810e-42f6b0c90ee5",
+   "credentials": {
+    "httpHeaderAuth": {
+     "id": "sAUN3rEPwQulSdL1",
+     "name": "Airtable Token"
+    }
+   }
+  },
+  {
+   "parameters": {
+    "httpMethod": "PATCH",
+    "path": "datos",
+    "authentication": "headerAuth",
+    "responseMode": "responseNode",
+    "options": {}
+   },
+   "id": "c48014bb-1681-42ef-8409-e0f454ca6004",
+   "name": "PATCH datos",
+   "type": "n8n-nodes-base.webhook",
+   "typeVersion": 2,
+   "position": [
+    0,
+    320
+   ],
+   "webhookId": "f294cb6b-c8ac-4888-bac2-f026c700859e",
+   "credentials": {
+    "httpHeaderAuth": {
+     "id": "sAUN3rEPwQulSdL1",
+     "name": "Airtable Token"
+    }
+   }
+  },
+  {
+   "parameters": {
+    "jsCode": "// Arma el pedido a partir del webhook (imita la API REST de Airtable).\nconst TABLAS = ['Leads', 'Suscripciones', 'Pagos', 'Catalogo', 'Cambios', 'Reclamos'];\nconst metodo = ($prevNode && $prevNode.name ? $prevNode.name : 'GET').split(' ')[0].toUpperCase();\nconst q = Object.assign({}, $json.query || {});\nlet t = String(q.t || '');\ndelete q.t;\n// t puede traer \"Tabla\", \"Tabla/recXXX\" o \"Tabla?param=...\" (URLs armadas en código)\nconst iq = t.indexOf('?');\nif (iq >= 0) {\n  for (const par of t.slice(iq + 1).split('&')) {\n    const k = decodeURIComponent((par.split('=')[0] || '').replace(/\\+/g, ' '));\n    const v = decodeURIComponent((par.split('=').slice(1).join('=') || '').replace(/\\+/g, ' '));\n    if (k) q[k] = v;\n  }\n  t = t.slice(0, iq);\n}\nconst partes = decodeURIComponent(t).split('/').filter(Boolean);\nconst tabla = partes[0] || '';\nconst rec = partes[1] || '';\n// sort: viene como sort[0][field] o ya armado como arreglo\nlet sort = [];\nif (Array.isArray(q.sort)) sort = q.sort;\nelse if (q.sort && typeof q.sort === 'object') sort = Object.values(q.sort);\nfor (let n = 0; n < 5; n++) if (q[`sort[${n}][field]`]) sort.push({ field: q[`sort[${n}][field]`], direction: q[`sort[${n}][direction]`] || 'asc' });\nlet campos = q['fields[]'] || q.fields || [];\nif (!Array.isArray(campos)) campos = [campos];\nconst ok = TABLAS.includes(tabla) && ['GET', 'POST', 'PATCH'].includes(metodo);\nreturn [{ json: {\n  ok, metodo, tabla, rec, sort, campos,\n  formula: q.filterByFormula || '',\n  maxRecords: Number(q.maxRecords) || 0,\n  pageSize: Math.min(Number(q.pageSize) || 100, 100),\n  offset: Number(q.offset) || 0,\n  body: $json.body || {},\n  rango: `'${tabla}'!A1:BZ`,\n  error: ok ? null : { error: { type: 'NOT_FOUND', message: 'tabla o método no soportado: ' + tabla + ' ' + metodo } },\n} }];\n"
+   },
+   "id": "fc0b455b-74e8-4662-a0e5-78e0d25f4597",
+   "name": "Preparar",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    240,
+    160
+   ]
+  },
+  {
+   "parameters": {
+    "conditions": {
+     "options": {
+      "caseSensitive": true,
+      "leftValue": "",
+      "typeValidation": "loose",
+      "version": 1
+     },
+     "conditions": [
+      {
+       "id": "72b8cc95-8e6f-46a7-aaf8-9aeb265ffe93",
+       "leftValue": "={{ $json.ok }}",
+       "rightValue": "",
+       "operator": {
+        "type": "boolean",
+        "operation": "true",
+        "singleValue": true
+       }
+      }
+     ],
+     "combinator": "and"
+    },
+    "options": {}
+   },
+   "id": "f12bde21-db2a-472f-aee1-6650d710145b",
+   "name": "¿Pedido válido?",
+   "type": "n8n-nodes-base.if",
+   "typeVersion": 2,
+   "position": [
+    460,
+    160
+   ]
+  },
+  {
+   "parameters": {
+    "method": "GET",
+    "url": "=https://sheets.googleapis.com/v4/spreadsheets/1xxGxvh1IR4YEfdwJd0w8wVo7Gf_8jxK6XF3TgCEcoak/values/{{ encodeURIComponent($json.rango) }}",
+    "authentication": "predefinedCredentialType",
+    "nodeCredentialType": "googleSheetsOAuth2Api",
+    "options": {},
+    "sendQuery": true,
+    "queryParameters": {
+     "parameters": [
+      {
+       "name": "valueRenderOption",
+       "value": "UNFORMATTED_VALUE"
+      },
+      {
+       "name": "dateTimeRenderOption",
+       "value": "FORMATTED_STRING"
+      }
+     ]
+    }
+   },
+   "id": "c05c4ec7-b163-43e1-931d-5795a6406ca5",
+   "name": "Leer hoja",
+   "type": "n8n-nodes-base.httpRequest",
+   "typeVersion": 4.2,
+   "position": [
+    680,
+    80
+   ],
+   "credentials": {
+    "googleSheetsOAuth2Api": {
+     "id": "U0ERSj2jXzDdbWkk",
+     "name": "Google Sheets account"
+    }
+   },
+   "retryOnFail": true,
+   "maxTries": 3,
+   "waitBetweenTries": 2000
+  },
+  {
+   "parameters": {
+    "jsCode": "// Lee la hoja, resuelve la consulta o arma las escrituras y la respuesta con el formato de Airtable.\nconst P = $('Preparar').first().json;\nconst valores = ($json.values || []);\n// Evaluador mínimo de fórmulas de Airtable (las que usan Angie y Olivia).\nfunction evaluar(formula, rec) {\n  const s = String(formula || '').trim();\n  if (!s) return true;\n  let i = 0;\n  const err = (m) => { throw new Error('fórmula: ' + m + ' en posición ' + i); };\n  const ws = () => { while (i < s.length && /\\s/.test(s[i])) i++; };\n  const toDate = (v) => {\n    if (v instanceof Date) return v;\n    if (v === '' || v === null || v === undefined) return null;\n    if (typeof v === 'number') return new Date(v);\n    const t = String(v);\n    const d = /^\\d{4}-\\d{2}-\\d{2}$/.test(t) ? new Date(t + 'T00:00:00Z') : new Date(t);\n    return isNaN(d) ? null : d;\n  };\n  const isNum = (v) => typeof v === 'number' || (typeof v === 'string' && v.trim() !== '' && !isNaN(Number(v)));\n  const verdad = (v) => !(v === '' || v === 0 || v === false || v === null || v === undefined || (Array.isArray(v) && !v.length));\n  const hoy = () => { const n = new Date(); return new Date(Date.UTC(n.getUTCFullYear(), n.getUTCMonth(), n.getUTCDate())); };\n  const unidades = { milliseconds: 1, seconds: 1e3, minutes: 6e4, hours: 36e5, days: 864e5, weeks: 6048e5 };\n  const uni = (u) => { u = String(u || 'days').toLowerCase(); if (!u.endsWith('s')) u += 's'; return u; };\n  const dateAdd = (d, n, u) => { d = toDate(d); if (!d) return ''; u = uni(u); const r = new Date(d);\n    if (u === 'months') r.setUTCMonth(r.getUTCMonth() + Number(n)); else if (u === 'years') r.setUTCFullYear(r.getUTCFullYear() + Number(n));\n    else r.setTime(r.getTime() + Number(n) * (unidades[u] || 864e5)); return r; };\n  const cmp = (a, b, op) => {\n    let x = a, y = b;\n    if (a instanceof Date || b instanceof Date) { const da = toDate(a), db = toDate(b); if (!da || !db) { x = a instanceof Date ? 'd' : String(a ?? ''); y = b instanceof Date ? 'd' : String(b ?? ''); if (op === '=') return false; if (op === '!=') return true; return false; } x = da.getTime(); y = db.getTime(); }\n    else if (typeof a === 'boolean' || typeof b === 'boolean') { x = verdad(a) ? 1 : 0; y = verdad(b) ? 1 : 0; }\n    else if (isNum(a) && isNum(b)) { x = Number(a); y = Number(b); }\n    else { x = String(a ?? ''); y = String(b ?? ''); }\n    switch (op) { case '=': return x === y; case '!=': case '<>': return x !== y; case '<': return x < y; case '>': return x > y; case '<=': return x <= y; case '>=': return x >= y; }\n  };\n  const F = {\n    AND: (...a) => a.every(verdad), OR: (...a) => a.some(verdad), NOT: (a) => !verdad(a),\n    IF: (c, a, b) => verdad(c) ? a : (b === undefined ? '' : b), TRUE: () => true, FALSE: () => false, BLANK: () => '',\n    LOWER: (a) => String(a ?? '').toLowerCase(), UPPER: (a) => String(a ?? '').toUpperCase(), TRIM: (a) => String(a ?? '').trim(),\n    LEN: (a) => String(a ?? '').length, CONCATENATE: (...a) => a.map(x => String(x ?? '')).join(''),\n    FIND: (n, h) => String(h ?? '').indexOf(String(n ?? '')) + 1, SEARCH: (n, h) => String(h ?? '').toLowerCase().indexOf(String(n ?? '').toLowerCase()) + 1,\n    VALUE: (a) => Number(a) || 0, ISERROR: () => false, RECORD_ID: () => rec.id || '',\n    TODAY: () => hoy(), NOW: () => new Date(), CREATED_TIME: () => toDate(rec.createdTime) || '', LAST_MODIFIED_TIME: () => toDate(rec.createdTime) || '',\n    DATEADD: dateAdd, DATETIME_PARSE: (a) => toDate(a) || '',\n    DATETIME_DIFF: (a, b, u) => { const da = toDate(a), db = toDate(b); if (!da || !db) return 0; u = uni(u); const ms = da - db;\n      if (u === 'months') return (da.getUTCFullYear() - db.getUTCFullYear()) * 12 + da.getUTCMonth() - db.getUTCMonth();\n      if (u === 'years') return da.getUTCFullYear() - db.getUTCFullYear(); return Math.trunc(ms / (unidades[u] || 864e5)); },\n    IS_BEFORE: (a, b) => { const da = toDate(a), db = toDate(b); return !!(da && db && da < db); },\n    IS_AFTER: (a, b) => { const da = toDate(a), db = toDate(b); return !!(da && db && da > db); },\n    IS_SAME: (a, b, u) => { const da = toDate(a), db = toDate(b); if (!da || !db) return false; u = uni(u || 'milliseconds');\n      if (u === 'days') return da.toISOString().slice(0, 10) === db.toISOString().slice(0, 10); return da.getTime() === db.getTime(); },\n    DATETIME_FORMAT: (a) => { const d = toDate(a); return d ? d.toISOString().slice(0, 10) : ''; },\n  };\n  const primario = () => {\n    ws(); const c = s[i];\n    if (c === '(') { i++; const v = expr(); ws(); if (s[i] !== ')') err('falta )'); i++; return v; }\n    if (c === '-') { i++; return -Number(primario()); }\n    if (c === \"'\" || c === '\"') { const q = c; i++; let out = '';\n      while (i < s.length && s[i] !== q) { if (s[i] === '\\\\' && i + 1 < s.length) { out += s[i + 1]; i += 2; } else out += s[i++]; }\n      if (s[i] !== q) err('texto sin cerrar'); i++; return out; }\n    if (c === '{') { const j = s.indexOf('}', i); if (j < 0) err('campo sin cerrar'); const nom = s.slice(i + 1, j); i = j + 1;\n      const v = (rec.fields || {})[nom]; return v === undefined || v === null ? '' : v; }\n    const mNum = /^\\d+(\\.\\d+)?/.exec(s.slice(i)); if (mNum) { i += mNum[0].length; return Number(mNum[0]); }\n    const mId = /^[A-Za-z_][A-Za-z0-9_]*/.exec(s.slice(i));\n    if (mId) { const nom = mId[0].toUpperCase(); i += mId[0].length; ws();\n      if (s[i] === '(') { i++; const args = []; ws();\n        if (s[i] !== ')') { for (;;) { args.push(expr()); ws(); if (s[i] === ',') { i++; continue; } break; } }\n        ws(); if (s[i] !== ')') err('falta ) en ' + nom); i++;\n        if (!F[nom]) err('función no soportada ' + nom); return F[nom](...args); }\n      if (nom === 'TRUE') return true; if (nom === 'FALSE') return false; err('identificador ' + nom); }\n    err('inesperado ' + JSON.stringify(c));\n  };\n  const mul = () => { let v = primario(); for (;;) { ws(); const c = s[i]; if (c === '*' || c === '/') { i++; const b = primario(); v = c === '*' ? Number(v) * Number(b) : Number(v) / Number(b); } else return v; } };\n  const add = () => { let v = mul(); for (;;) { ws(); const c = s[i]; if (c === '+' || (c === '-' )) { i++; const b = mul(); v = c === '+' ? Number(v) + Number(b) : Number(v) - Number(b); } else return v; } };\n  const concat = () => { let v = add(); for (;;) { ws(); if (s[i] === '&') { i++; v = String(v ?? '') + String(add() ?? ''); } else return v; } };\n  const expr = () => { let v = concat(); for (;;) { ws(); const m = /^(!=|<>|<=|>=|=|<|>)/.exec(s.slice(i)); if (!m) return v; i += m[0].length; v = cmp(v, concat(), m[0]); } };\n  const v = expr(); ws(); if (i < s.length) err('sobra texto');\n  return verdad(v);\n}\n\n\nlet header = (valores[0] || []).map(h => String(h).trim());\nif (!header.length) header = ['id', 'creado'];\nif (!header.includes('id')) header.unshift('id');\nif (!header.includes('creado')) header.splice(1, 0, 'creado');\nconst largoOriginal = (valores[0] || []).length;\nconst decodificar = (v) => { if (typeof v === 'string' && /^[\\[{]/.test(v.trim())) { try { return JSON.parse(v); } catch (e) {} } return v; };\nconst codificar = (v) => v === null || v === undefined ? '' : (typeof v === 'object' ? JSON.stringify(v) : v);\nconst registros = [];\nvalores.slice(1).forEach((fila, k) => {\n  const fields = {}; let id = '', creado = '';\n  header.forEach((h, j) => { const v = fila[j]; if (v === undefined || v === null || v === '') return;\n    if (h === 'id') id = String(v); else if (h === 'creado') creado = String(v); else fields[h] = decodificar(v); });\n  if (!id && !Object.keys(fields).length) return;\n  registros.push({ id: id || ('fila' + (k + 2)), createdTime: creado, fields, _fila: k + 2, _sinId: !id });\n});\nconst publico = (r, campos) => { const f = {}; for (const [k, v] of Object.entries(r.fields)) if (!campos || !campos.length || campos.includes(k)) f[k] = v; return { id: r.id, createdTime: r.createdTime || '', fields: f }; };\nconst nuevoId = () => 'rec' + Array.from({ length: 14 }, () => 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789'[Math.floor(Math.random() * 62)]).join('');\nconst colLetra = (n) => { let s = ''; while (n > 0) { const m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = Math.floor((n - 1) / 26); } return s; };\nconst asegurarCampos = (fields) => { for (const k of Object.keys(fields || {})) if (k !== 'id' && k !== 'creado' && !header.includes(k)) header.push(k); };\nconst fila = (r) => header.map(h => h === 'id' ? r.id : h === 'creado' ? (r.createdTime || '') : codificar(r.fields[h]));\nconst T = P.tabla, rango = (f) => `'${T}'!A${f}:${colLetra(header.length)}${f}`;\nconst updates = [], appends = [];\nlet respuesta, status = 200;\nconst fallar = (m, s = 422) => { respuesta = { error: { type: 'INVALID_REQUEST', message: m } }; status = s; };\ntry {\n  if (P.metodo === 'GET') {\n    let lista = registros.filter(r => evaluar(P.formula, r));\n    for (const s of [...P.sort].reverse()) {\n      const dir = String(s.direction || 'asc').toLowerCase() === 'desc' ? -1 : 1;\n      lista.sort((a, b) => { const x = a.fields[s.field], y = b.fields[s.field];\n        if (x === y) return 0; if (x === undefined || x === '') return 1; if (y === undefined || y === '') return -1;\n        return (typeof x === 'number' && typeof y === 'number' ? x - y : String(x).localeCompare(String(y))) * dir; });\n    }\n    if (P.rec) lista = registros.filter(r => r.id === P.rec);\n    if (P.maxRecords) lista = lista.slice(0, P.maxRecords);\n    const pagina = lista.slice(P.offset, P.offset + P.pageSize);\n    respuesta = P.rec ? (pagina[0] ? publico(pagina[0]) : null) : { records: pagina.map(r => publico(r, P.campos)) };\n    if (P.rec && !respuesta) fallar('registro no encontrado', 404);\n    if (!P.rec && P.offset + P.pageSize < lista.length) respuesta.offset = String(P.offset + P.pageSize);\n  } else {\n    const B = P.body || {};\n    const lote = Array.isArray(B.records) ? B.records : (B.fields ? [{ id: P.rec || undefined, fields: B.fields }] : []);\n    if (!lote.length) throw new Error('sin registros en el pedido');\n    if (lote.length > 10) throw new Error('máximo 10 registros por pedido');\n    const ahora = new Date().toISOString();\n    const salida = [], creados = [], actualizados = [];\n    const crear = (fields) => { asegurarCampos(fields); const r = { id: nuevoId(), createdTime: ahora, fields: { ...fields } }; registros.push(r); appends.push(r); creados.push(r.id); salida.push(r); };\n    const actualizar = (r, fields) => { asegurarCampos(fields); for (const [k, v] of Object.entries(fields || {})) { if (v === null || v === undefined || v === '') delete r.fields[k]; else r.fields[k] = v; }\n      if (r._sinId) { r.id = nuevoId(); r._sinId = false; } if (!updates.includes(r)) updates.push(r); actualizados.push(r.id); salida.push(r); };\n    if (P.metodo === 'POST') for (const x of lote) crear(x.fields || {});\n    else {\n      const merge = (B.performUpsert && B.performUpsert.fieldsToMergeOn) || null;\n      for (const x of lote) {\n        const id = x.id || (lote.length === 1 ? P.rec : '');\n        if (id) { const r = registros.find(z => z.id === id); if (!r) throw new Error('registro no encontrado: ' + id); actualizar(r, x.fields); continue; }\n        if (merge) { const f = x.fields || {};\n          const r = registros.find(z => merge.every(c => String(z.fields[c] ?? '') === String(f[c] ?? '')));\n          if (r) actualizar(r, f); else crear(f); continue; }\n        throw new Error('falta el id del registro a actualizar');\n      }\n    }\n    const pub = salida.map(r => publico(r));\n    respuesta = Array.isArray(B.records) ? { records: pub } : pub[0];\n    if (Array.isArray(B.records) && B.performUpsert) { respuesta.createdRecords = creados; respuesta.updatedRecords = actualizados; }\n  }\n} catch (e) { fallar(String(e.message || e)); }\nconst data = [];\nif (status === 200 && header.length !== largoOriginal) data.push({ range: `'${T}'!A1:${colLetra(header.length)}1`, values: [header] });\nif (status === 200) for (const r of updates) data.push({ range: rango(r._fila), values: [fila(r)] });\nreturn [{ json: {\n  respuesta, status,\n  hayUpdates: status === 200 && data.length > 0,\n  batch: { valueInputOption: 'RAW', data },\n  hayAppends: status === 200 && appends.length > 0,\n  append: { values: appends.map(fila) },\n  rangoAppend: `'${T}'!A1`,\n} }];\n"
+   },
+   "id": "79123322-2238-4979-b587-ef5a924254a9",
+   "name": "Resolver",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    900,
+    80
+   ]
+  },
+  {
+   "parameters": {
+    "conditions": {
+     "options": {
+      "caseSensitive": true,
+      "leftValue": "",
+      "typeValidation": "loose",
+      "version": 1
+     },
+     "conditions": [
+      {
+       "id": "9ff5f544-38bf-4c43-93be-92a6d2d60ca6",
+       "leftValue": "={{ $json.hayUpdates }}",
+       "rightValue": "",
+       "operator": {
+        "type": "boolean",
+        "operation": "true",
+        "singleValue": true
+       }
+      }
+     ],
+     "combinator": "and"
+    },
+    "options": {}
+   },
+   "id": "b0fa8c4d-e76d-48de-980a-3528aaf39554",
+   "name": "¿Actualizar celdas?",
+   "type": "n8n-nodes-base.if",
+   "typeVersion": 2,
+   "position": [
+    1120,
+    80
+   ]
+  },
+  {
+   "parameters": {
+    "method": "POST",
+    "url": "https://sheets.googleapis.com/v4/spreadsheets/1xxGxvh1IR4YEfdwJd0w8wVo7Gf_8jxK6XF3TgCEcoak/values:batchUpdate",
+    "authentication": "predefinedCredentialType",
+    "nodeCredentialType": "googleSheetsOAuth2Api",
+    "options": {},
+    "sendBody": true,
+    "specifyBody": "json",
+    "jsonBody": "={{ JSON.stringify($('Resolver').first().json.batch) }}"
+   },
+   "id": "91685a74-a18e-4ddf-b024-ca2081fb1427",
+   "name": "Actualizar celdas",
+   "type": "n8n-nodes-base.httpRequest",
+   "typeVersion": 4.2,
+   "position": [
+    1340,
+    0
+   ],
+   "credentials": {
+    "googleSheetsOAuth2Api": {
+     "id": "U0ERSj2jXzDdbWkk",
+     "name": "Google Sheets account"
+    }
+   },
+   "retryOnFail": true,
+   "maxTries": 3,
+   "waitBetweenTries": 2000
+  },
+  {
+   "parameters": {
+    "conditions": {
+     "options": {
+      "caseSensitive": true,
+      "leftValue": "",
+      "typeValidation": "loose",
+      "version": 1
+     },
+     "conditions": [
+      {
+       "id": "5f6c28d4-96b2-4286-a052-5eec00c558c0",
+       "leftValue": "={{ $('Resolver').first().json.hayAppends }}",
+       "rightValue": "",
+       "operator": {
+        "type": "boolean",
+        "operation": "true",
+        "singleValue": true
+       }
+      }
+     ],
+     "combinator": "and"
+    },
+    "options": {}
+   },
+   "id": "a535b007-028b-4c0a-9091-65401068641e",
+   "name": "¿Agregar filas?",
+   "type": "n8n-nodes-base.if",
+   "typeVersion": 2,
+   "position": [
+    1560,
+    80
+   ]
+  },
+  {
+   "parameters": {
+    "method": "POST",
+    "url": "=https://sheets.googleapis.com/v4/spreadsheets/1xxGxvh1IR4YEfdwJd0w8wVo7Gf_8jxK6XF3TgCEcoak/values/{{ encodeURIComponent($('Resolver').first().json.rangoAppend) }}:append",
+    "authentication": "predefinedCredentialType",
+    "nodeCredentialType": "googleSheetsOAuth2Api",
+    "options": {},
+    "sendQuery": true,
+    "queryParameters": {
+     "parameters": [
+      {
+       "name": "valueInputOption",
+       "value": "RAW"
+      },
+      {
+       "name": "insertDataOption",
+       "value": "INSERT_ROWS"
+      }
+     ]
+    },
+    "sendBody": true,
+    "specifyBody": "json",
+    "jsonBody": "={{ JSON.stringify($('Resolver').first().json.append) }}"
+   },
+   "id": "3f6e3e5a-1c2d-47cb-a289-cbeac004e863",
+   "name": "Agregar filas",
+   "type": "n8n-nodes-base.httpRequest",
+   "typeVersion": 4.2,
+   "position": [
+    1780,
+    0
+   ],
+   "credentials": {
+    "googleSheetsOAuth2Api": {
+     "id": "U0ERSj2jXzDdbWkk",
+     "name": "Google Sheets account"
+    }
+   },
+   "retryOnFail": true,
+   "maxTries": 3,
+   "waitBetweenTries": 2000
+  },
+  {
+   "parameters": {
+    "respondWith": "json",
+    "responseBody": "={{ JSON.stringify($('Resolver').first().json.respuesta) }}",
+    "options": {
+     "responseCode": "={{ $('Resolver').first().json.status }}"
+    }
+   },
+   "id": "c3cc77f5-66bc-4afd-a8dd-5b2e9152ec92",
+   "name": "Responder",
+   "type": "n8n-nodes-base.respondToWebhook",
+   "typeVersion": 1.1,
+   "position": [
+    2000,
+    80
+   ]
+  },
+  {
+   "parameters": {
+    "respondWith": "json",
+    "responseBody": "={{ JSON.stringify($json.error) }}",
+    "options": {
+     "responseCode": 404
+    }
+   },
+   "id": "57ea85c4-2be1-40d0-94d6-be06dca5a20d",
+   "name": "Responder error",
+   "type": "n8n-nodes-base.respondToWebhook",
+   "typeVersion": 1.1,
+   "position": [
+    680,
+    280
+   ]
+  },
+  {
+   "parameters": {},
+   "id": "221b3082-91e6-49d3-8819-8e9926cddbb8",
+   "name": "Migrar desde Airtable (a mano)",
+   "type": "n8n-nodes-base.manualTrigger",
+   "typeVersion": 1,
+   "position": [
+    0,
+    600
+   ]
+  },
+  {
+   "parameters": {
+    "jsCode": "return ['Leads','Suscripciones','Pagos','Catalogo','Cambios','Reclamos'].map(t => ({ json: { tabla: t } }));"
+   },
+   "id": "52ceab84-89fc-44ba-ae14-ecd90bbbf99f",
+   "name": "Tablas a migrar",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    240,
+    600
+   ]
+  },
+  {
+   "parameters": {
+    "method": "GET",
+    "url": "=https://api.airtable.com/v0/appMXBgpLV7mM8RuM/{{ encodeURIComponent($json.tabla) }}",
+    "authentication": "genericCredentialType",
+    "genericAuthType": "httpHeaderAuth",
+    "sendQuery": true,
+    "queryParameters": {
+     "parameters": [
+      {
+       "name": "pageSize",
+       "value": "100"
+      }
+     ]
+    },
+    "options": {}
+   },
+   "id": "566669d3-37f5-4e6a-9bca-7b0d409a07a2",
+   "name": "Leer Airtable",
+   "type": "n8n-nodes-base.httpRequest",
+   "typeVersion": 4.2,
+   "position": [
+    460,
+    600
+   ],
+   "credentials": {
+    "httpHeaderAuth": {
+     "id": "sAUN3rEPwQulSdL1",
+     "name": "Airtable Token"
+    }
+   }
+  },
+  {
+   "parameters": {
+    "jsCode": "// Junta las páginas por tabla y arma las filas con el encabezado de la hoja (no borra nada: agrega al final).\nconst H = {\n  Leads: ['id','creado','ContactoId','Nombre','Empresa','Rubro','Ciudad','Email','Telefono','OptInWhatsApp','Canal','Origen','Etapa','Score','Necesidad','Presupuesto','Resumen','Notas','Historial','UltimoMensaje','ProximoSeguimiento','Seguimientos','Pais','Idioma','AccionPendiente'],\n  Suscripciones: ['id','creado','ContactoId','ClienteId','Nombre','Empresa','Telefono','Email','Pais','Moneda','Idioma','Plan','Flujos','FlujosPausados','Estado','Promo','FechaAlta','ProximoCobro','MontoMensual','Proveedor','N8nUrl','Notas','RazonSocial','IdFiscal','FechaBaja','MotivoBaja','NPS','NPSComentario','NPSFecha'],\n  Pagos: ['id','creado','Referencia','ContactoId','ClienteId','Nombre','Telefono','Email','Concepto','Plan','Periodo','Monto','Moneda','Proveedor','Estado','Link','IdExterno','FechaPago','Vence','Detalle'],\n  Catalogo: ['id','creado','Codigo','Slug','Producto','Rubro','Categoria','Nombre','Descripcion','Requisitos','Esencial','Disponible','N8nNombre'],\n  Cambios: ['id','creado','Fecha','ContactoId','ClienteId','Accion','Flujo','Resultado','Detalle','Origen'],\n  Reclamos: ['id','creado','Ticket','ContactoId','ClienteId','Nombre','Telefono','Canal','EsCliente','Categoria','Prioridad','Flujo','Descripcion','Estado','VenceSLA','Respuesta','FechaResuelto'],\n};\nconst tablas = $('Tablas a migrar').all().map(i => i.json.tabla);\n// Una respuesta por tabla, en el mismo orden (cada tabla tiene menos de 100 registros)\nconst acum = {};\n$input.all().forEach((p, k) => { acum[tablas[k]] = p.json.records || []; });\nconst out = [];\nfor (const t of Object.keys(acum)) {\n  const h = H[t]; if (!h || !acum[t].length) continue;\n  const cod = v => v === null || v === undefined ? '' : (typeof v === 'object' ? JSON.stringify(v) : v);\n  const values = acum[t].map(r => h.map(c => c === 'id' ? r.id : c === 'creado' ? (r.createdTime || '') : cod((r.fields || {})[c])));\n  out.push({ json: { tabla: t, cantidad: values.length, body: { values } } });\n}\nreturn out.length ? out : [{ json: { tabla: null, cantidad: 0 } }];"
+   },
+   "id": "76be41c0-5c8b-4ab4-8c61-55aaecbd61d5",
+   "name": "Armar filas",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    680,
+    600
+   ]
+  },
+  {
+   "parameters": {
+    "method": "POST",
+    "url": "=https://sheets.googleapis.com/v4/spreadsheets/1xxGxvh1IR4YEfdwJd0w8wVo7Gf_8jxK6XF3TgCEcoak/values/{{ encodeURIComponent(\"'\" + $json.tabla + \"'!A1\") }}:append",
+    "authentication": "predefinedCredentialType",
+    "nodeCredentialType": "googleSheetsOAuth2Api",
+    "options": {},
+    "sendQuery": true,
+    "queryParameters": {
+     "parameters": [
+      {
+       "name": "valueInputOption",
+       "value": "RAW"
+      },
+      {
+       "name": "insertDataOption",
+       "value": "INSERT_ROWS"
+      }
+     ]
+    },
+    "sendBody": true,
+    "specifyBody": "json",
+    "jsonBody": "={{ JSON.stringify($json.body) }}"
+   },
+   "id": "418d2b5c-cb56-4df9-9b0e-c5f844d2e742",
+   "name": "Guardar en la hoja",
+   "type": "n8n-nodes-base.httpRequest",
+   "typeVersion": 4.2,
+   "position": [
+    900,
+    600
+   ],
+   "credentials": {
+    "googleSheetsOAuth2Api": {
+     "id": "U0ERSj2jXzDdbWkk",
+     "name": "Google Sheets account"
+    }
+   },
+   "retryOnFail": true,
+   "maxTries": 3,
+   "waitBetweenTries": 2000
+  }
+ ],
+ "connections": {
+  "GET datos": {
+   "main": [
+    [
+     {
+      "node": "Preparar",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "POST datos": {
+   "main": [
+    [
+     {
+      "node": "Preparar",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "PATCH datos": {
+   "main": [
+    [
+     {
+      "node": "Preparar",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Preparar": {
+   "main": [
+    [
+     {
+      "node": "¿Pedido válido?",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "¿Pedido válido?": {
+   "main": [
+    [
+     {
+      "node": "Leer hoja",
+      "type": "main",
+      "index": 0
+     }
+    ],
+    [
+     {
+      "node": "Responder error",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Leer hoja": {
+   "main": [
+    [
+     {
+      "node": "Resolver",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Resolver": {
+   "main": [
+    [
+     {
+      "node": "¿Actualizar celdas?",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "¿Actualizar celdas?": {
+   "main": [
+    [
+     {
+      "node": "Actualizar celdas",
+      "type": "main",
+      "index": 0
+     }
+    ],
+    [
+     {
+      "node": "¿Agregar filas?",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Actualizar celdas": {
+   "main": [
+    [
+     {
+      "node": "¿Agregar filas?",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "¿Agregar filas?": {
+   "main": [
+    [
+     {
+      "node": "Agregar filas",
+      "type": "main",
+      "index": 0
+     }
+    ],
+    [
+     {
+      "node": "Responder",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Agregar filas": {
+   "main": [
+    [
+     {
+      "node": "Responder",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Migrar desde Airtable (a mano)": {
+   "main": [
+    [
+     {
+      "node": "Tablas a migrar",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Tablas a migrar": {
+   "main": [
+    [
+     {
+      "node": "Leer Airtable",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Leer Airtable": {
+   "main": [
+    [
+     {
+      "node": "Armar filas",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Armar filas": {
+   "main": [
+    [
+     {
+      "node": "Guardar en la hoja",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  }
+ },
+ "settings": {
+  "executionOrder": "v1",
+  "saveDataSuccessExecution": "none"
+ }
+}
