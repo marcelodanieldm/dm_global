@@ -117,7 +117,7 @@ Siempre con el encabezado `Authorization: Bearer ADMIN_TOKEN`. La respuesta del 
 
 Se despliega como un proyecto más del Docker Manager, detrás del Traefik que ya está funcionando (certificado HTTPS automático):
 1. Registro DNS `A` de `voz.dmglobal.tech` → `179.236.84.75`.
-2. Proyecto `dmglobal-voz` con `docker-compose.yml` y las variables de `.env.ejemplo` (el código se baja de la rama `agente-voz` del repo `dm_global`).
+2. Proyecto `dmglobal-voz` con `docker-compose.yml` y las variables de `.env.ejemplo` (el código se baja de la rama `agente-voz` del repo `dm_global`). Para actualizar: subir los cambios a esa rama y reiniciar el proyecto.
 3. Comprobar `https://voz.dmglobal.tech/salud` y probar `https://voz.dmglobal.tech/demo/demo`.
 
 También se puede construir con el `Dockerfile` incluido.
@@ -126,12 +126,22 @@ También se puede construir con el `Dockerfile` incluido.
 
 - 22 pruebas automáticas (`npm test`): horarios y feriados, doble reserva, profesionales, teléfonos dictados de distintas formas, pago previo con Mercado Pago, pago parcial, liberación de turnos impagos, reprogramación y cancelación con plazos, planilla de Google, conversión de audio del teléfono, firma de seguridad de Twilio (comparada con la librería oficial), llamada telefónica completa, botón web, sitios no autorizados y administración.
 - El botón probado en Chrome con micrófono simulado: captura la voz, reproduce la respuesta, muestra la conversación y el botón de pago.
-- **Falta probar con Gemini real**: se hace en cuanto esté la clave, con la página de demostración.
+- **Probado en producción con Gemini real** (11/12/2026, voz.dmglobal.tech): una clienta simulada con voz generada pidió precio de la limpieza facial y turno el martes a la tarde; Sofía dio el precio y dos horarios, reservó con nombre y teléfono dictados y dio el código; después lo pasó al miércoles a la mañana, reservó un peeling (servicio con pago previo), lo canceló a pedido y cortó sola al despedirse.
+
+## Estado de la instalación (11/12/2026)
+
+- En marcha en **https://voz.dmglobal.tech** (proyecto `dmglobal-voz` del Docker Manager, detrás de Traefik con HTTPS). Prueba: https://voz.dmglobal.tech/demo/demo
+- Código: rama `agente-voz` del repo `dm_global` (carpeta `agente-voz`). Cada reinicio del proyecto baja la última versión de esa rama.
+- Clave de Gemini: la del proyecto **Automatizaciones** de Google AI Studio, que está en el plan gratuito. No usar la de DM Agentic: ese proyecto tiene facturación activa.
+- `ADMIN_TOKEN` (para que Olivia dé de alta clientes): está en las variables del proyecto `dmglobal-voz` en el Docker Manager.
+- La conexión con Gemini se hace directa por WebSocket, sin la librería de Google: la versión 3.9 de esa librería arma mal la dirección y Gemini responde 404.
+- El demo no tiene token de Mercado Pago: en los servicios con pago previo dice que el link se envía después. Para probar el cobro, cargar `MP_ACCESS_TOKEN_DEMO` en las variables del proyecto.
+- Falta para vender a un negocio: su archivo de configuración (por la administración), su clave gratuita de Gemini, su agenda compartida con la cuenta de servicio de Google y, si quiere teléfono, un número de Twilio apuntando a `https://voz.dmglobal.tech/twilio/voz?negocio=ID`.
 
 ## Archivos
 
 - `src/server.js` — servidor: web, teléfono, pagos, administración.
-- `src/sesion.js` — conversación con Gemini Live.
+- `src/sesion.js` — conversación con Gemini Live (conexión directa por WebSocket).
 - `src/herramientas.js` — lo que el asistente puede hacer (turnos, pagos, derivación).
 - `src/prompt.js` — instrucciones del asistente.
 - `src/agenda/` — planilla, Google Calendar, Cal.com y cálculo de horarios libres.
