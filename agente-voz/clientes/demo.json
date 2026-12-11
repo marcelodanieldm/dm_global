@@ -1,0 +1,67 @@
+{
+  "id": "demo",
+  "nombre": "Estética Luz",
+  "rubro": "centro de estética y cosmetología",
+  "pais": "AR",
+  "zona_horaria": "America/Argentina/Buenos_Aires",
+  "moneda": "ARS",
+  "idiomas": ["es", "pt", "en"],
+  "direccion": "Av. Corrientes 1234, CABA (demostración)",
+  "sitio_web": "https://dmglobal.tech",
+  "info": "Es una demostración de DM Global: los turnos que se reserven no son reales.\nHay estacionamiento a una cuadra.\nSe puede pagar en el local en efectivo, débito o crédito, o por link de Mercado Pago.",
+  "medios_pago_texto": "link de Mercado Pago, o en el local con efectivo, débito o crédito",
+  "agente": {
+    "nombre": "Sofía",
+    "voz": "Kore",
+    "trato": "tú",
+    "max_minutos": 8,
+    "max_simultaneas": 3
+  },
+  "horarios": {
+    "lun": [["09:00", "13:00"], ["14:00", "19:00"]],
+    "mar": [["09:00", "13:00"], ["14:00", "19:00"]],
+    "mie": [["09:00", "13:00"], ["14:00", "19:00"]],
+    "jue": [["09:00", "13:00"], ["14:00", "19:00"]],
+    "vie": [["09:00", "13:00"], ["14:00", "19:00"]],
+    "sab": [["09:00", "13:00"]]
+  },
+  "feriados": ["2026-12-25", "2027-01-01"],
+  "profesionales": [
+    { "id": "carla", "nombre": "Carla", "servicios": ["limpieza", "peeling", "masaje"] },
+    { "id": "mariana", "nombre": "Mariana", "servicios": ["limpieza", "depilacion", "manicura"] }
+  ],
+  "servicios": [
+    { "id": "limpieza", "nombre": "Limpieza facial profunda", "descripcion": "Limpieza, extracción, máscara e hidratación.", "duracion_min": 60, "precio": 28000, "moneda": "ARS" },
+    { "id": "peeling", "nombre": "Peeling químico", "descripcion": "Renueva la piel y mejora manchas. Requiere evaluación previa.", "duracion_min": 45, "precio": 42000, "moneda": "ARS", "pago_previo": true },
+    { "id": "masaje", "nombre": "Masaje descontracturante", "duracion_min": 50, "precio": 30000, "moneda": "ARS" },
+    { "id": "depilacion", "nombre": "Depilación definitiva (una zona)", "duracion_min": 30, "precio": 18000, "moneda": "ARS", "pago_previo": true },
+    { "id": "manicura", "nombre": "Manicura semipermanente", "duracion_min": 60, "precio": 16000, "moneda": "ARS" }
+  ],
+  "preguntas_frecuentes": [
+    { "pregunta": "¿Atienden hombres?", "respuesta": "Sí, todos los servicios son para cualquier persona." },
+    { "pregunta": "¿El peeling duele?", "respuesta": "Puede dar un leve ardor unos minutos. La profesional evalúa la piel antes de hacerlo." }
+  ],
+  "reglas": {
+    "intervalo_min": 30,
+    "anticipacion_min_horas": 2,
+    "dias_maximos": 30,
+    "horas_minimas_para_cambios": 12,
+    "minutos_reserva_sin_pago": 60,
+    "politica_cancelacion": "Se puede cancelar o cambiar sin cargo hasta 12 horas antes.",
+    "politica_reembolso": "Si el turno estaba pagado, se devuelve el 100% en un plazo de 5 días hábiles."
+  },
+  "agenda": { "tipo": "memoria" },
+  "pagos": {
+    "mercadopago": { "access_token": "${MP_ACCESS_TOKEN_DEMO}" }
+  },
+  "mensajes": {
+    "canal_link": "ninguno"
+  },
+  "derivacion": {
+    "mensaje": "Decile que es una demostración y que, si quiere este asistente para su negocio, escriba a hola@dmglobal.tech."
+  },
+  "web": {
+    "origenes_permitidos": ["https://dmglobal.tech", "https://www.dmglobal.tech"],
+    "max_por_ip": 6
+  }
+}
