@@ -30,6 +30,8 @@ services:
       - GEMINI_API_KEY=${GEMINI_API_KEY}
       - GEMINI_MODELO=${GEMINI_MODELO:-gemini-3.8-live}
       - ADMIN_TOKEN=${ADMIN_TOKEN}
+      - VOZ_AVISOS_URL=${VOZ_AVISOS_URL:-https://n8n.dmglobal.tech/webhook/voz-avisos}
+      - EMAIL_EQUIPO=${EMAIL_EQUIPO:-hola@dmglobal.tech}
       - MP_ACCESS_TOKEN_DEMO=${MP_ACCESS_TOKEN_DEMO:-}
       - TWILIO_ACCOUNT_SID=${TWILIO_ACCOUNT_SID:-}
       - TWILIO_AUTH_TOKEN=${TWILIO_AUTH_TOKEN:-}

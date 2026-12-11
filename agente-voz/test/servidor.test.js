@@ -10,7 +10,7 @@ const PUERTO = 18000 + Math.floor(Math.random() * 1000);
 const BASE = `http://127.0.0.1:${PUERTO}`;
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'voz-srv-'));
 Object.assign(process.env, {
-  NODE_ENV: 'test', PUBLIC_URL: BASE, ADMIN_TOKEN: 'clave-de-administracion-de-prueba-123', DATA_DIR: path.join(TMP, 'data'), CLIENTES_DIR: path.join(TMP, 'clientes'), TWILIO_AUTH_TOKEN: '',
+  NODE_ENV: 'test', PUBLIC_URL: BASE, ADMIN_TOKEN: 'clave-de-administracion-de-prueba-123', VOZ_AVISOS_URL: 'https://n8n.test/webhook/voz-avisos', GEMINI_API_KEY: 'falsa-general', DATA_DIR: path.join(TMP, 'data'), CLIENTES_DIR: path.join(TMP, 'clientes'), TWILIO_AUTH_TOKEN: '',
 });
 fs.mkdirSync(process.env.CLIENTES_DIR, { recursive: true });
 const demo = JSON.parse(fs.readFileSync(new URL('../clientes/demo.json', import.meta.url)));
@@ -50,10 +50,12 @@ ganchos.conectar = async ({ callbacks }) => {
 };
 
 const fetchReal = globalThis.fetch;
+const emails = [];
 before(async () => {
   globalThis.fetch = async (url, op) => {
     const u = String(url);
     if (u.startsWith(BASE)) return fetchReal(url, op);
+    if (u.includes('/webhook/voz-avisos')) { emails.push(JSON.parse(op.body)); return new Response('{}', { status: 200 }); }
     if (u.includes('/webhook/ventas-agente')) {
       const b = new URLSearchParams(op.body.toString());
       return new Response(JSON.stringify({ reply: `Angie recibió: ${b.get('mensaje')} (${b.get('idioma')})` }), { status: 200 });
@@ -200,4 +202,66 @@ test('página de promoción y chat con Angie a través del servidor', async () =
   assert.equal(r.reply, 'Angie recibió: hola (pt)');
   const vacio = await fetch(`${BASE}/angie`, { method: 'POST', body: new URLSearchParams({ sessionId: 'x' }) });
   assert.equal(vacio.status, 400);
+});
+
+test('alta de Olivia: formulario, modo prueba, emails y activación con un clic', async () => {
+  const form = await (await fetch(`${BASE}/alta`)).text();
+  assert.match(form, /Configuremos tu agente de voz/);
+  const horarios = { lun: { abierto: true, rangos: [['09:00', '13:00'], ['14:00', '19:00']] }, sab: { abierto: true, rangos: [['10:00', '14:00']] }, dom: { abierto: false, rangos: [['09:00', '12:00']] } };
+  const datos = {
+    idioma_formulario: 'pt', plan: 'voz_total', pais: 'BR',
+    contacto: { nombre: 'João', email: 'joao@barbearia.com.br', whatsapp: '+55 48 99999 0000' },
+    negocio: { nombre: 'Barbearia do João', rubro: 'barbearia', sitio: 'barbeariadojoao.com.br', info: 'Estacionamento na rua.' },
+    agente: { nombre: 'Lia', voz: 'Kore', trato: 'tú' }, idiomas: ['pt', 'es'], horarios,
+    servicios: [{ nombre: 'Corte', duracion: '40', precio: '60', pago_previo: true }, { nombre: 'Barba', duracion: '20', precio: '35,50' }],
+    profesionales: ['João', 'Pedro'], reglas: { horas_cambios: '6' }, agenda: { tipo: 'interna' }, avisos: { email: '' },
+    pagos: { mercadopago: '' }, telefono: { numero: '', derivacion: '+5548999990000' }, gemini_key: '', ayuda: 'Não sei o token do Mercado Pago',
+  };
+  const malo = await fetch(`${BASE}/alta`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...datos, servicios: [] }) });
+  assert.equal(malo.status, 422);
+  emails.length = 0;
+  const r = await (await fetch(`${BASE}/alta`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(datos) })).json();
+  assert.equal(r.ok, true, JSON.stringify(r));
+  assert.equal(r.id, 'barbearia-do-joao');
+  const n = JSON.parse(fs.readFileSync(path.join(process.env.CLIENTES_DIR, 'barbearia-do-joao.json'), 'utf8'));
+  assert.equal(n.estado, 'prueba');
+  assert.equal(n.zona_horaria, 'America/Sao_Paulo');
+  assert.equal(n.moneda, 'BRL');
+  assert.equal(n.servicios[1].precio, 35.5);
+  assert.equal(n.servicios[0].pago_previo, false, 'sin medio de pago no hay pago previo');
+  assert.deepEqual(n.web.origenes_permitidos, ['https://barbeariadojoao.com.br', 'https://www.barbeariadojoao.com.br']);
+  assert.equal(n.profesionales.length, 2);
+  assert.equal(n.horarios.dom, undefined);
+  // emails: equipo con enlace de aprobación + cliente en portugués
+  assert.equal(emails.length, 2);
+  const equipo = emails.find(e => e.para === 'hola@dmglobal.tech');
+  assert.match(equipo.texto, /Não sei o token/);
+  const enlace = /(http:\/\/\S+\/alta\/aprobar\/[\w-]+)/.exec(equipo.texto)[1];
+  const cliente = emails.find(e => e.para === 'joao@barbearia.com.br');
+  assert.match(cliente.asunto, /Recebemos/);
+  assert.match(cliente.texto, /demo\/barbearia-do-joao/);
+  // modo prueba: no funciona en su web ni por teléfono, sí en la demo
+  const ws = new WebSocket(`ws://127.0.0.1:${PUERTO}/web/barbearia-do-joao`, { headers: { origin: 'https://barbeariadojoao.com.br' } });
+  const m = await new Promise(ok => ws.on('message', d => ok(JSON.parse(d.toString()))));
+  assert.equal(m.tipo, 'error');
+  const tel = await (await fetch(`${BASE}/twilio/voz?negocio=barbearia-do-joao`, { method: 'POST', body: new URLSearchParams({ CallSid: 'CA9', From: '+5511', To: '+55' }) })).text();
+  assert.match(tel, /todavía no está activo/);
+  assert.equal((await fetch(`${BASE}/demo/barbearia-do-joao`)).status, 200);
+  // activación
+  const pag = await (await fetch(enlace)).text();
+  assert.match(pag, /Activar ahora/);
+  emails.length = 0;
+  const act = await (await fetch(enlace, { method: 'POST' })).text();
+  assert.match(act, /está activo/);
+  const n2 = JSON.parse(fs.readFileSync(path.join(process.env.CLIENTES_DIR, 'barbearia-do-joao.json'), 'utf8'));
+  assert.equal(n2.estado, 'activo');
+  const emailAct = emails.find(e => e.para === 'joao@barbearia.com.br');
+  assert.match(emailAct.asunto, /ativo/);
+  assert.match(emailAct.texto, /data-negocio="barbearia-do-joao"/);
+  assert.ok(emails.some(e => e.para === 'hola@dmglobal.tech' && /número de teléfono/.test(e.texto)));
+  const ws2 = new WebSocket(`ws://127.0.0.1:${PUERTO}/web/barbearia-do-joao`, { headers: { origin: 'https://www.barbeariadojoao.com.br' } });
+  const m2 = await new Promise(ok => { ws2.on('open', () => ws2.send(JSON.stringify({ tipo: 'hola' }))); ws2.on('message', d => ok(JSON.parse(d.toString()))); });
+  assert.equal(m2.tipo, 'listo', 'activo: funciona en su web: ' + JSON.stringify(m2));
+  ws2.close();
+  assert.equal((await fetch('http://127.0.0.1:' + PUERTO + '/alta/aprobar/no-existe-esta-clave-123456')).status, 404);
 });

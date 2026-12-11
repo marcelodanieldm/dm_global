@@ -12,6 +12,8 @@ import { escaparXml, avisarNegocio, emitirEvento } from './avisos.js';
 import { verificarPago } from './pagos/index.js';
 import { aplicarPago } from './herramientas.js';
 import { almacenDe } from './almacen.js';
+import { crearSolicitud, solicitud, marcarAprobada, emailsAlta, emailActivacion } from './alta.js';
+import { enviarEmail } from './avisos.js';
 
 const RAIZ = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const PUERTO = Number(process.env.PORT || 8080);
@@ -102,6 +104,14 @@ const servidor = http.createServer(async (req, res) => {
 
     if (req.method === 'POST' && url.pathname === '/angie') return await puenteAngie(req, res);
 
+    if (url.pathname === '/alta' && req.method === 'GET') {
+      const html = fs.readFileSync(path.join(RAIZ, 'public', 'alta.html'));
+      return responder(res, 200, html, 'text/html; charset=utf-8', { 'cache-control': 'no-store' });
+    }
+    if (url.pathname === '/alta' && req.method === 'POST') return await recibirAlta(req, res);
+    const apr = /^\/alta\/aprobar\/([\w-]{20,})$/.exec(url.pathname);
+    if (apr) return await aprobarAlta(req, res, apr[1]);
+
     if (url.pathname === '/widget.js') {
       const js = fs.readFileSync(path.join(RAIZ, 'public', 'widget.js'));
       return responder(res, 200, js, 'application/javascript; charset=utf-8', { ...cors(), 'cache-control': 'public, max-age=300' });
@@ -166,6 +176,57 @@ async function puenteAngie(req, res) {
   }
 }
 
+// ---------- puesta en marcha (formulario de Olivia) ----------
+
+const intentosAlta = new Map();
+
+async function recibirAlta(req, res) {
+  const ip = ipDe(req);
+  const ahora = Date.now();
+  const lista = (intentosAlta.get(ip) || []).filter(t => ahora - t < 3600000);
+  if (lista.length >= 5) return responder(res, 429, { error: 'demasiados_intentos' });
+  let datos;
+  try { datos = JSON.parse(await leerCuerpo(req, 120000)); } catch { return responder(res, 400, { error: 'datos_invalidos' }); }
+  if (datos.web_empresa) return responder(res, 200, { ok: true }); // trampa para robots
+  lista.push(ahora); intentosAlta.set(ip, lista);
+  const r = crearSolicitud(datos, { baseUrl: PUBLIC_URL });
+  if (r.error) return responder(res, 422, r);
+  cargarNegocios();
+  const sol = solicitud(r.clave);
+  for (const e of emailsAlta(r.negocio, r, sol)) await enviarEmail(e);
+  emitirEvento(r.negocio, 'alta_recibida', { negocio_id: r.id, plan: r.negocio.plan, contacto: r.negocio.contacto });
+  return responder(res, 200, { ok: true, id: r.id, demo: r.demo });
+}
+
+function paginaSimple(titulo, cuerpo) {
+  return `<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>${escaparXml(titulo)}</title>
+<style>body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#f3f5fa;color:#1b1f3b;display:grid;place-items:center;min-height:100vh}main{background:#fff;border:1px solid #dfe3ee;border-radius:24px;padding:32px;max-width:520px;margin:16px}h1{margin:0 0 12px;font-size:26px}p{line-height:1.55;color:#5c6280}button,a.b{display:inline-block;background:#2d4bf0;color:#fff;border:0;border-radius:14px;padding:14px 20px;font:inherit;font-weight:700;cursor:pointer;text-decoration:none;margin-top:12px}</style></head><body><main>${cuerpo}</main></body></html>`;
+}
+
+async function aprobarAlta(req, res, clave) {
+  const sol = solicitud(clave);
+  const dir = process.env.CLIENTES_DIR || 'clientes';
+  const archivo = sol && path.join(dir, `${sol.negocio_id}.json`);
+  if (!sol || !fs.existsSync(archivo)) return responder(res, 404, paginaSimple('No encontrado', '<h1>Enlace no válido</h1><p>Esta solicitud no existe o ya no está disponible.</p>'), 'text/html; charset=utf-8');
+  const n = JSON.parse(fs.readFileSync(archivo, 'utf8'));
+  if (sol.estado === 'aprobada' || n.estado === 'activo') {
+    return responder(res, 200, paginaSimple('Ya activo', `<h1>${escaparXml(n.nombre)} ya está activo</h1><p>El asistente ya atiende en su web${n.plan === 'voz_total' ? ' (el teléfono se conecta aparte)' : ''}.</p><a class="b" href="/demo/${n.id}">Probar</a>`), 'text/html; charset=utf-8');
+  }
+  if (req.method !== 'POST') {
+    return responder(res, 200, paginaSimple('Activar asistente', `<h1>Activar el asistente de ${escaparXml(n.nombre)}</h1><p>Plan ${n.plan === 'voz_total' ? 'Voz Total' : 'Voz Web'} · ${escaparXml(n.contacto?.nombre || '')} (${escaparXml(n.contacto?.email || '')}).</p><p>Actívalo solo cuando el pago de la implementación esté confirmado. El cliente recibe un email con el código para su web.</p><form method="post"><button type="submit">Activar ahora</button></form><p><a href="/demo/${n.id}">Probar antes en la página de demostración</a></p>`), 'text/html; charset=utf-8');
+  }
+  n.estado = 'activo';
+  n.activado = new Date().toISOString();
+  fs.copyFileSync(archivo, `${archivo}.anterior`);
+  fs.writeFileSync(archivo, JSON.stringify(n, null, 2));
+  marcarAprobada(clave);
+  cargarNegocios();
+  await enviarEmail(emailActivacion(n, PUBLIC_URL, sol.idioma));
+  await enviarEmail({ para: process.env.EMAIL_EQUIPO || 'hola@dmglobal.tech', asunto: `Olivia: activado el agente de voz · ${n.nombre}`, texto: `Se activó el asistente de ${n.nombre} y se le envió al cliente el código para su web.${n.plan === 'voz_total' ? '\n\nFalta: elegir y conectar el número de teléfono (Twilio) con el webhook ' + PUBLIC_URL + '/twilio/voz?negocio=' + n.id : ''}${n.agenda?.pendiente ? '\n\nFalta: conectar la agenda elegida (' + n.agenda.pendiente.tipo + '). Mientras tanto usa la agenda interna con avisos por email.' : ''}` });
+  emitirEvento(n, 'alta_activada', { negocio_id: n.id });
+  return responder(res, 200, paginaSimple('Activado', `<h1>¡Listo! ${escaparXml(n.nombre)} está activo</h1><p>Le enviamos al cliente el email con el código para su web.${n.plan === 'voz_total' ? ' Falta conectar el número de teléfono.' : ''}</p><a class="b" href="/demo/${n.id}">Probar</a>`), 'text/html; charset=utf-8');
+}
+
 // ---------- administración (la usa Olivia desde n8n para dar de alta, cambiar o pausar clientes) ----------
 
 const CLAVES_SECRETAS = /token|secret|key|clave|password|private/i;
@@ -227,8 +288,9 @@ async function twilioVoz(req, res, url) {
   const n = buscarNegocio(url.searchParams.get('negocio')) || negocioPorTelefono(params.To);
   if (!n) return responder(res, 200, twiml('<Say language="es-MX">Este número no está configurado.</Say><Hangup/>'), 'text/xml');
   if (!firmaValida(req, n, params)) return responder(res, 403, 'firma inválida', 'text/plain');
+  if (n.estado === 'prueba') return responder(res, 200, twiml('<Say language="es-MX">Este asistente todavía no está activo.</Say><Hangup/>'), 'text/xml');
   if (!cupoDisponible(n)) {
-    const msg = n.telefono?.mensaje_ocupado || 'En este momento todas nuestras líneas están ocupadas. Por favor, volvé a llamar en unos minutos.';
+    const msg = n.telefono?.mensaje_ocupado || 'En este momento todas nuestras líneas están ocupadas. Por favor, vuelva a llamar en unos minutos.';
     return responder(res, 200, twiml(`<Say language="es-MX">${escaparXml(msg)}</Say><Hangup/>`), 'text/xml');
   }
   const token = crypto.randomBytes(18).toString('base64url');
@@ -295,9 +357,10 @@ function conexionWeb(ws, req, negocioId) {
   const n = buscarNegocio(negocioId);
   const enviar = obj => { if (ws.readyState === 1) ws.send(JSON.stringify(obj)); };
   if (!n || n.web?.activo === false) { enviar({ tipo: 'error', mensaje: 'Asistente no disponible' }); return ws.close(); }
-  if (!origenPermitido(n, req.headers.origin)) { enviar({ tipo: 'error', mensaje: 'Sitio no autorizado' }); return ws.close(); }
-  if (!limiteIp(ipDe(req), n.web?.max_por_ip ?? 6)) { enviar({ tipo: 'error', mensaje: 'Demasiadas conversaciones seguidas. Probá en unos minutos.' }); return ws.close(); }
-  if (!cupoDisponible(n)) { enviar({ tipo: 'error', mensaje: 'El asistente está ocupado. Probá en un minuto.' }); return ws.close(); }
+  const origenOk = n.estado === 'prueba' ? req.headers.origin === PUBLIC_URL : origenPermitido(n, req.headers.origin);
+  if (!origenOk) { enviar({ tipo: 'error', mensaje: 'Sitio no autorizado' }); return ws.close(); }
+  if (!limiteIp(ipDe(req), n.web?.max_por_ip ?? 6)) { enviar({ tipo: 'error', mensaje: 'Demasiadas conversaciones seguidas. Prueba en unos minutos.' }); return ws.close(); }
+  if (!cupoDisponible(n)) { enviar({ tipo: 'error', mensaje: 'El asistente está ocupado. Prueba en un minuto.' }); return ws.close(); }
 
   let sesion = null;
   const terminar = () => { if (sesion) { soltarActiva(n, sesion); sesion.cerrar('cliente_colgo'); } };
@@ -321,7 +384,7 @@ function conexionWeb(ws, req, negocioId) {
         enviar({ tipo: 'listo', agente: n.agente?.nombre || 'Asistente' });
       } catch (e) {
         console.error(`[${n.id}] no se pudo iniciar: ${e.message}`);
-        enviar({ tipo: 'error', mensaje: 'No pude conectarme. Probá de nuevo en un momento.' });
+        enviar({ tipo: 'error', mensaje: 'No pude conectarme. Prueba de nuevo en un momento.' });
         soltarActiva(n, sesion); ws.close();
       }
     } else if (m.tipo === 'colgar') {

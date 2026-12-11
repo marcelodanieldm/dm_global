@@ -1,0 +1,367 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Puesta en marcha · Agente de voz DM Global</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=DM+Sans:wght@400;500;700&display=swap">
+<style>
+  :root{ color-scheme:light; --ink:#1b1f3b; --paper:#f3f5fa; --cobalt:#2d4bf0; --coral:#ff6b5b; --mustard:#ffc23d; --mint:#35c79c; --slate:#5c6280; --line:#dfe3ee; }
+  *{ box-sizing:border-box; } [hidden]{ display:none !important; }
+  body{ margin:0; background:var(--paper); color:var(--ink); font-family:"DM Sans",system-ui,sans-serif; line-height:1.5; -webkit-font-smoothing:antialiased; }
+  h1,h2{ font-family:"Bricolage Grotesque",system-ui,sans-serif; font-weight:800; margin:0; letter-spacing:-.02em; }
+  :focus-visible{ outline:3px solid var(--cobalt); outline-offset:2px; }
+  header{ background:rgba(243,245,250,.95); border-bottom:1px solid var(--line); position:sticky; top:0; z-index:5; backdrop-filter:blur(8px); }
+  .wrap{ max-width:880px; margin:0 auto; padding:0 max(16px,env(safe-area-inset-left,0px)); }
+  header .wrap{ display:flex; justify-content:space-between; align-items:center; padding-top:12px; padding-bottom:12px; gap:12px; }
+  .brand{ display:flex; align-items:center; gap:10px; font-weight:700; text-decoration:none; color:inherit; }
+  .brand .av{ width:40px; height:40px; border-radius:50%; background:var(--mint); display:grid; place-items:center; font-family:"Bricolage Grotesque",system-ui,sans-serif; font-weight:800; font-size:18px; }
+  .brand small{ display:block; font-weight:500; color:var(--slate); font-size:13px; }
+  .langs{ display:flex; border:1px solid var(--line); background:#fff; border-radius:10px; padding:2px; font-size:12px; font-weight:700; }
+  .langs button{ border:0; background:none; padding:6px 8px; border-radius:8px; cursor:pointer; font:inherit; color:var(--ink); }
+  .langs button[aria-current="true"]{ background:var(--ink); color:#fff; }
+  .intro{ padding:40px 0 8px; }
+  .intro h1{ font-size:40px; line-height:1; }
+  .intro p{ color:var(--slate); font-size:18px; margin:14px 0 0; max-width:62ch; }
+  form{ display:grid; gap:16px; padding:24px 0 64px; }
+  fieldset{ border:1px solid var(--line); background:#fff; border-radius:24px; padding:24px; margin:0; display:grid; gap:14px; min-width:0; }
+  legend{ font-family:"Bricolage Grotesque",system-ui,sans-serif; font-weight:800; font-size:22px; padding:0 6px; }
+  .hint{ color:var(--slate); font-size:14px; margin:-6px 0 0; }
+  .grid2{ display:grid; gap:14px; } @media (min-width:640px){ .grid2{ grid-template-columns:1fr 1fr; } }
+  label.f{ display:grid; gap:6px; font-weight:700; font-size:14px; }
+  input,select,textarea{ font:inherit; font-size:16px; border:2px solid var(--line); border-radius:12px; padding:10px 12px; min-width:0; width:100%; background:#fff; color:var(--ink); }
+  input:focus,select:focus,textarea:focus{ outline:none; border-color:var(--cobalt); }
+  .opt{ display:flex; flex-wrap:wrap; gap:8px; }
+  .opt label{ display:inline-flex; align-items:center; gap:8px; border:2px solid var(--line); border-radius:999px; padding:8px 14px; cursor:pointer; font-weight:500; }
+  .opt input{ width:auto; margin:0; accent-color:var(--cobalt); }
+  .opt label:has(input:checked){ border-color:var(--mint); background:#d9f4ea; font-weight:700; }
+  .dias{ display:grid; gap:8px; }
+  .dia{ display:grid; grid-template-columns:110px 1fr; gap:8px; align-items:center; }
+  .dia .r{ display:flex; flex-wrap:wrap; gap:6px; align-items:center; }
+  .dia input[type=time]{ width:auto; padding:8px; }
+  .dia .chk{ display:flex; gap:8px; align-items:center; font-weight:700; }
+  .dia .chk input{ width:auto; accent-color:var(--cobalt); }
+  table{ width:100%; border-collapse:collapse; }
+  .srv{ display:grid; gap:10px; }
+  .fila{ display:grid; gap:8px; border:1px solid var(--line); border-radius:16px; padding:12px; position:relative; }
+  @media (min-width:700px){ .fila{ grid-template-columns:2fr .8fr 1fr auto; align-items:end; } .fila .desc{ grid-column:1 / -1; } }
+  .fila .pp{ display:flex; gap:6px; align-items:center; font-size:14px; font-weight:700; white-space:nowrap; }
+  .fila .pp input{ width:auto; accent-color:var(--cobalt); }
+  .del{ border:0; background:none; color:var(--coral); font-weight:700; cursor:pointer; font:inherit; }
+  .add{ justify-self:start; border:2px dashed var(--line); background:#fff; border-radius:12px; padding:10px 14px; font:inherit; font-weight:700; cursor:pointer; color:var(--cobalt); }
+  .sec{ display:none; gap:12px; } .sec.on{ display:grid; }
+  .btn{ border:0; border-radius:16px; padding:16px 24px; background:var(--cobalt); color:#fff; font:inherit; font-weight:700; font-size:17px; cursor:pointer; }
+  .btn:hover{ background:var(--ink); } .btn:disabled{ opacity:.6; cursor:wait; }
+  .err{ background:#fde8e6; color:#b42318; border-radius:16px; padding:14px 16px; font-weight:700; }
+  .ok{ background:#d9f4ea; border-radius:24px; padding:28px; }
+  .ok h2{ font-size:28px; margin-bottom:8px; }
+  .ok a{ color:var(--cobalt); font-weight:700; }
+  .trap{ position:absolute; left:-9999px; }
+  .note{ font-size:14px; color:var(--slate); }
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <a class="brand" href="/"><span class="av">O</span><span><span data-i18n="h.who">Olivia · puesta en marcha</span><small data-i18n="h.sub">Agente de voz DM Global</small></span></a>
+  <div class="langs" role="group" aria-label="Idioma"><button type="button" data-lang="es">ES</button><button type="button" data-lang="en">EN</button><button type="button" data-lang="pt">PT</button></div>
+</div></header>
+<main class="wrap">
+  <section class="intro">
+    <h1 data-i18n="intro.t">Configuremos tu agente de voz</h1>
+    <p data-i18n="intro.p">Soy Olivia. Con estos datos armo tu asistente y te lo dejo listo para probar en el momento. Tardas unos 10 minutos. Si algo no lo tienes a mano, déjalo en blanco y cuéntame abajo: lo completamos juntos o te lo pide Angie.</p>
+  </section>
+
+  <form id="f" novalidate>
+    <input class="trap" name="web_empresa" tabindex="-1" autocomplete="off" aria-hidden="true">
+    <fieldset>
+      <legend data-i18n="s.plan">Tu plan</legend>
+      <div class="opt">
+        <label><input type="radio" name="plan" value="voz_web" checked> <span data-i18n="plan.web">Voz Web · botón en tu sitio</span></label>
+        <label><input type="radio" name="plan" value="voz_total"> <span data-i18n="plan.total">Voz Total · teléfono y web</span></label>
+      </div>
+    </fieldset>
+
+    <fieldset>
+      <legend data-i18n="s.contact">Tus datos</legend>
+      <div class="grid2">
+        <label class="f"><span data-i18n="c.nombre">Nombre y apellido</span><input name="c_nombre" autocomplete="name" required></label>
+        <label class="f"><span data-i18n="c.email">Email</span><input name="c_email" type="email" autocomplete="email" required></label>
+        <label class="f"><span data-i18n="c.wa">WhatsApp (con código de país)</span><input name="c_wa" type="tel" autocomplete="tel" placeholder="+54 9 11 1234 5678"></label>
+        <label class="f"><span data-i18n="c.pais">País del negocio</span>
+          <select name="pais">
+            <option value="AR">Argentina</option><option value="BR">Brasil</option><option value="UY">Uruguay</option><option value="CL">Chile</option><option value="CO">Colombia</option><option value="MX">México</option><option value="PE">Perú</option><option value="PY">Paraguay</option><option value="BO">Bolivia</option><option value="EC">Ecuador</option><option value="CR">Costa Rica</option><option value="PA">Panamá</option><option value="GT">Guatemala</option><option value="ES">España</option><option value="US">Estados Unidos</option>
+          </select></label>
+      </div>
+    </fieldset>
+
+    <fieldset>
+      <legend data-i18n="s.neg">Tu negocio</legend>
+      <div class="grid2">
+        <label class="f"><span data-i18n="n.nombre">Nombre del negocio</span><input name="n_nombre" required></label>
+        <label class="f"><span data-i18n="n.rubro">Rubro</span><input name="n_rubro" data-i18n-ph="n.rubroPh" placeholder="Estética, consultorio, barbería…"></label>
+        <label class="f"><span data-i18n="n.dir">Dirección</span><input name="n_dir"></label>
+        <label class="f"><span data-i18n="n.sitio">Sitio web (donde va el botón)</span><input name="n_sitio" placeholder="www.minegocio.com"></label>
+      </div>
+      <label class="f"><span data-i18n="n.info">Lo que el asistente debe saber</span><textarea name="n_info" rows="4" data-i18n-ph="n.infoPh" placeholder="Estacionamiento, cómo llegar, qué traer, preguntas frecuentes, políticas…"></textarea></label>
+      <label class="f"><span data-i18n="n.medios">Medios de pago que aceptas</span><input name="n_medios" data-i18n-ph="n.mediosPh" placeholder="Efectivo, débito, crédito, transferencia…"></label>
+    </fieldset>
+
+    <fieldset>
+      <legend data-i18n="s.agente">Tu asistente</legend>
+      <div class="grid2">
+        <label class="f"><span data-i18n="a.nombre">Nombre del asistente</span><input name="a_nombre" placeholder="Sofía"></label>
+        <label class="f"><span data-i18n="a.voz">Voz</span><select name="a_voz"><option value="Kore" data-i18n="a.vozF">Femenina</option><option value="Puck" data-i18n="a.vozM">Masculina</option></select></label>
+        <label class="f"><span data-i18n="a.trato">Trato en español</span><select name="a_trato"><option value="tú">tú</option><option value="vos">vos</option><option value="usted">usted</option></select></label>
+      </div>
+      <p class="hint" data-i18n="a.idiomas">¿En qué idiomas atiende?</p>
+      <div class="opt">
+        <label><input type="checkbox" name="idiomas" value="es" checked> Español</label>
+        <label><input type="checkbox" name="idiomas" value="pt" checked> Português</label>
+        <label><input type="checkbox" name="idiomas" value="en" checked> English</label>
+      </div>
+    </fieldset>
+
+    <fieldset>
+      <legend data-i18n="s.hor">Horarios de atención</legend>
+      <p class="hint" data-i18n="h.hint">Marca los días que atiendes. Si cortas al mediodía, agrega un segundo horario.</p>
+      <div class="dias" id="dias"></div>
+    </fieldset>
+
+    <fieldset>
+      <legend data-i18n="s.srv">Servicios</legend>
+      <p class="hint" data-i18n="srv.hint">Lo que tus clientes pueden reservar. "Pago previo" significa que el turno se confirma cuando pagan el link.</p>
+      <div class="srv" id="srv"></div>
+      <button type="button" class="add" id="addSrv" data-i18n="srv.add">+ Agregar servicio</button>
+      <label class="f"><span data-i18n="pro.t">Profesionales (uno por línea, opcional)</span><textarea name="pros" rows="3" data-i18n-ph="pro.ph" placeholder="Carla&#10;Mariana"></textarea></label>
+      <div class="grid2">
+        <label class="f"><span data-i18n="r.horas">Cambios y cancelaciones hasta (horas antes)</span><input name="r_horas" type="number" min="0" max="72" value="12"></label>
+        <label class="f"><span data-i18n="r.pol">Política de cancelación (opcional)</span><input name="r_pol"></label>
+      </div>
+    </fieldset>
+
+    <fieldset>
+      <legend data-i18n="s.agenda">Agenda</legend>
+      <div class="opt" id="agendaOpt">
+        <label><input type="radio" name="agenda" value="interna" checked> <span data-i18n="ag.int">Agenda de DM Global (te aviso cada turno por email)</span></label>
+        <label><input type="radio" name="agenda" value="planilla"> <span data-i18n="ag.pla">Planilla de Google</span></label>
+        <label><input type="radio" name="agenda" value="google_calendar"> <span data-i18n="ag.gc">Google Calendar</span></label>
+        <label><input type="radio" name="agenda" value="calcom"> Cal.com</label>
+      </div>
+      <div class="sec" data-sec="google_calendar"><label class="f"><span data-i18n="ag.gcId">Email de la cuenta o ID del calendario</span><input name="gc_cal"></label><p class="note" data-i18n="ag.gcNote">Te escribo para compartirlo con nuestra cuenta de servicio. Mientras tanto el asistente usa la agenda de DM Global.</p></div>
+      <div class="sec" data-sec="planilla"><p class="note" data-i18n="ag.plaNote">Creo la planilla y te la comparto. Mientras tanto el asistente usa la agenda de DM Global.</p></div>
+      <div class="sec" data-sec="calcom"><label class="f"><span data-i18n="ag.calKey">Clave API de Cal.com (Settings → Developer → API keys)</span><input name="cal_key" autocomplete="off"></label><p class="note" data-i18n="ag.calNote">Termino de conectar cada servicio con su tipo de evento. Mientras tanto el asistente usa la agenda de DM Global.</p></div>
+      <label class="f"><span data-i18n="av.email">Email donde recibes los avisos de turnos</span><input name="av_email" type="email" data-i18n-ph="av.ph" placeholder="Si es el mismo de arriba, déjalo en blanco"></label>
+    </fieldset>
+
+    <fieldset>
+      <legend data-i18n="s.pagos">Cobros por adelantado (opcional)</legend>
+      <p class="hint" data-i18n="p.hint">Solo si quieres que algunos servicios se paguen al reservar. Si no, déjalo en blanco: tus clientes pagan en el local.</p>
+      <label class="f"><span data-i18n="p.mp">Mercado Pago: Access Token de producción</span><input name="mp" autocomplete="off" placeholder="APP_USR-…"></label>
+      <div class="grid2">
+        <label class="f"><span data-i18n="p.dk">dLocal Go: API Key</span><input name="dl_key" autocomplete="off"></label>
+        <label class="f"><span data-i18n="p.ds">dLocal Go: Secret Key</span><input name="dl_secret" autocomplete="off"></label>
+      </div>
+      <p class="note" data-i18n="p.note">Tus claves viajan cifradas y solo las usa tu asistente para crear links de pago. Nunca guardamos datos de tarjetas.</p>
+    </fieldset>
+
+    <fieldset id="telSet" hidden>
+      <legend data-i18n="s.tel">Teléfono (Voz Total)</legend>
+      <div class="grid2">
+        <label class="f"><span data-i18n="t.num">¿Ya tienes número para el asistente?</span><input name="t_num" data-i18n-ph="t.numPh" placeholder="Si no, déjalo en blanco y lo elegimos juntos"></label>
+        <label class="f"><span data-i18n="t.der">¿A qué número pasa las llamadas que necesitan una persona?</span><input name="t_der" type="tel" placeholder="+54 9 11 …"></label>
+      </div>
+    </fieldset>
+
+    <fieldset>
+      <legend data-i18n="s.gem">Clave de Google Gemini (opcional)</legend>
+      <p class="hint" data-i18n="g.hint">Tu asistente usa Gemini de Google. Si tienes tu propia clave gratuita (aistudio.google.com → Get API key), pégala aquí; si no, usamos la de DM Global y te ayudo a crearla después.</p>
+      <label class="f"><span data-i18n="g.key">Clave de Gemini</span><input name="gem" autocomplete="off"></label>
+    </fieldset>
+
+    <fieldset>
+      <legend data-i18n="s.ayuda">¿Te falta algo o necesitas ayuda?</legend>
+      <label class="f"><span data-i18n="ay.t">Cuéntame qué no pudiste completar</span><textarea name="ayuda" rows="3"></textarea></label>
+    </fieldset>
+
+    <div id="err" class="err" role="alert" hidden></div>
+    <button class="btn" type="submit" id="send" data-i18n="send">Enviar y crear mi asistente</button>
+    <p class="note" data-i18n="fine">Al enviar, creo tu asistente en modo prueba y te escribo por email. Lo activamos para tus clientes cuando confirmemos el pago.</p>
+  </form>
+  <section id="ok" class="ok" hidden aria-live="polite">
+    <h2 data-i18n="ok.t">¡Listo! Ya puedes probar tu asistente</h2>
+    <p data-i18n="ok.p">Te envié un email con todo. Pruébalo ahora:</p>
+    <p><a id="okDemo" href="#">—</a></p>
+    <p class="note" data-i18n="ok.n">Lo activamos para tu web y tu teléfono cuando confirmemos el pago. Si quieres cambiar algo, responde el email.</p>
+  </section>
+</main>
+<script>
+(function () {
+  'use strict';
+  var I = {
+    es: { 'h.who':'Olivia · puesta en marcha','h.sub':'Agente de voz DM Global','intro.t':'Configuremos tu agente de voz','intro.p':'Soy Olivia. Con estos datos armo tu asistente y te lo dejo listo para probar en el momento. Tardas unos 10 minutos. Si algo no lo tienes a mano, déjalo en blanco y cuéntame abajo: lo completamos juntos o te lo pide Angie.',
+      's.plan':'Tu plan','plan.web':'Voz Web · botón en tu sitio','plan.total':'Voz Total · teléfono y web','s.contact':'Tus datos','c.nombre':'Nombre y apellido','c.email':'Email','c.wa':'WhatsApp (con código de país)','c.pais':'País del negocio',
+      's.neg':'Tu negocio','n.nombre':'Nombre del negocio','n.rubro':'Rubro','n.rubroPh':'Estética, consultorio, barbería…','n.dir':'Dirección','n.sitio':'Sitio web (donde va el botón)','n.info':'Lo que el asistente debe saber','n.infoPh':'Estacionamiento, cómo llegar, qué traer, preguntas frecuentes, políticas…','n.medios':'Medios de pago que aceptas','n.mediosPh':'Efectivo, débito, crédito, transferencia…',
+      's.agente':'Tu asistente','a.nombre':'Nombre del asistente','a.voz':'Voz','a.vozF':'Femenina','a.vozM':'Masculina','a.trato':'Trato en español','a.idiomas':'¿En qué idiomas atiende?',
+      's.hor':'Horarios de atención','h.hint':'Marca los días que atiendes. Si cortas al mediodía, agrega un segundo horario.','h.add':'+ horario','dias':['Lunes','Martes','Miércoles','Jueves','Viernes','Sábado','Domingo'],
+      's.srv':'Servicios','srv.hint':'Lo que tus clientes pueden reservar. "Pago previo" significa que el turno se confirma cuando pagan el link.','srv.add':'+ Agregar servicio','srv.n':'Servicio','srv.d':'Duración (min)','srv.p':'Precio','srv.pp':'Pago previo','srv.desc':'Descripción breve (opcional)','srv.del':'Quitar',
+      'pro.t':'Profesionales (uno por línea, opcional)','pro.ph':'Carla\nMariana','r.horas':'Cambios y cancelaciones hasta (horas antes)','r.pol':'Política de cancelación (opcional)',
+      's.agenda':'Agenda','ag.int':'Agenda de DM Global (te aviso cada turno por email)','ag.pla':'Planilla de Google','ag.gc':'Google Calendar','ag.gcId':'Email de la cuenta o ID del calendario','ag.gcNote':'Te escribo para compartirlo con nuestra cuenta de servicio. Mientras tanto el asistente usa la agenda de DM Global.','ag.plaNote':'Creo la planilla y te la comparto. Mientras tanto el asistente usa la agenda de DM Global.','ag.calKey':'Clave API de Cal.com (Settings → Developer → API keys)','ag.calNote':'Termino de conectar cada servicio con su tipo de evento. Mientras tanto el asistente usa la agenda de DM Global.','av.email':'Email donde recibes los avisos de turnos','av.ph':'Si es el mismo de arriba, déjalo en blanco',
+      's.pagos':'Cobros por adelantado (opcional)','p.hint':'Solo si quieres que algunos servicios se paguen al reservar. Si no, déjalo en blanco: tus clientes pagan en el local.','p.mp':'Mercado Pago: Access Token de producción','p.dk':'dLocal Go: API Key','p.ds':'dLocal Go: Secret Key','p.note':'Tus claves viajan cifradas y solo las usa tu asistente para crear links de pago. Nunca guardamos datos de tarjetas.',
+      's.tel':'Teléfono (Voz Total)','t.num':'¿Ya tienes número para el asistente?','t.numPh':'Si no, déjalo en blanco y lo elegimos juntos','t.der':'¿A qué número pasa las llamadas que necesitan una persona?',
+      's.gem':'Clave de Google Gemini (opcional)','g.hint':'Tu asistente usa Gemini de Google. Si tienes tu propia clave gratuita (aistudio.google.com → Get API key), pégala aquí; si no, usamos la de DM Global y te ayudo a crearla después.','g.key':'Clave de Gemini',
+      's.ayuda':'¿Te falta algo o necesitas ayuda?','ay.t':'Cuéntame qué no pudiste completar','send':'Enviar y crear mi asistente','fine':'Al enviar, creo tu asistente en modo prueba y te escribo por email. Lo activamos para tus clientes cuando confirmemos el pago.',
+      'ok.t':'¡Listo! Ya puedes probar tu asistente','ok.p':'Te envié un email con todo. Pruébalo ahora:','ok.n':'Lo activamos para tu web y tu teléfono cuando confirmemos el pago. Si quieres cambiar algo, responde el email.',
+      'e.falta':'Falta completar: ','e.red':'No pude enviar el formulario. Prueba de nuevo o escribe a hola@dmglobal.tech','e.lim':'Demasiados envíos seguidos. Espera un rato o escribe a hola@dmglobal.tech',
+      'campos':{ 'nombre':'nombre del negocio','zona_horaria':'país','servicios':'al menos un servicio','horarios':'horarios','email de contacto':'tu email' } },
+    pt: { 'h.who':'Olivia · implantação','h.sub':'Agente de voz DM Global','intro.t':'Vamos configurar o seu agente de voz','intro.p':'Sou a Olivia. Com estes dados eu monto o seu assistente e deixo pronto para testar na hora. Leva uns 10 minutos. Se não tiver algo em mãos, deixe em branco e me conte abaixo: completamos juntos ou a Angie pede para você.',
+      's.plan':'Seu plano','plan.web':'Voz Web · botão no seu site','plan.total':'Voz Total · telefone e site','s.contact':'Seus dados','c.nombre':'Nome e sobrenome','c.email':'E-mail','c.wa':'WhatsApp (com código do país)','c.pais':'País do negócio',
+      's.neg':'Seu negócio','n.nombre':'Nome do negócio','n.rubro':'Segmento','n.rubroPh':'Estética, consultório, barbearia…','n.dir':'Endereço','n.sitio':'Site (onde vai o botão)','n.info':'O que o assistente precisa saber','n.infoPh':'Estacionamento, como chegar, o que levar, perguntas frequentes, políticas…','n.medios':'Formas de pagamento aceitas','n.mediosPh':'Dinheiro, débito, crédito, Pix…',
+      's.agente':'Seu assistente','a.nombre':'Nome do assistente','a.voz':'Voz','a.vozF':'Feminina','a.vozM':'Masculina','a.trato':'Tratamento em espanhol','a.idiomas':'Em quais idiomas atende?',
+      's.hor':'Horário de atendimento','h.hint':'Marque os dias em que atende. Se fecha no almoço, adicione um segundo horário.','h.add':'+ horário','dias':['Segunda','Terça','Quarta','Quinta','Sexta','Sábado','Domingo'],
+      's.srv':'Serviços','srv.hint':'O que seus clientes podem agendar. "Pagamento antecipado" significa que o horário é confirmado quando pagam o link.','srv.add':'+ Adicionar serviço','srv.n':'Serviço','srv.d':'Duração (min)','srv.p':'Preço','srv.pp':'Pagamento antecipado','srv.desc':'Descrição breve (opcional)','srv.del':'Remover',
+      'pro.t':'Profissionais (um por linha, opcional)','pro.ph':'Carla\nMariana','r.horas':'Remarcações e cancelamentos até (horas antes)','r.pol':'Política de cancelamento (opcional)',
+      's.agenda':'Agenda','ag.int':'Agenda da DM Global (aviso cada agendamento por e-mail)','ag.pla':'Planilha do Google','ag.gc':'Google Agenda','ag.gcId':'E-mail da conta ou ID da agenda','ag.gcNote':'Escrevo para você compartilhar com a nossa conta de serviço. Enquanto isso, o assistente usa a agenda da DM Global.','ag.plaNote':'Eu crio a planilha e compartilho com você. Enquanto isso, o assistente usa a agenda da DM Global.','ag.calKey':'Chave de API do Cal.com (Settings → Developer → API keys)','ag.calNote':'Termino de conectar cada serviço ao seu tipo de evento. Enquanto isso, o assistente usa a agenda da DM Global.','av.email':'E-mail para receber os avisos de agendamento','av.ph':'Se for o mesmo de cima, deixe em branco',
+      's.pagos':'Cobrança antecipada (opcional)','p.hint':'Só se quiser que alguns serviços sejam pagos ao agendar. Se não, deixe em branco: seus clientes pagam no local.','p.mp':'Mercado Pago: Access Token de produção','p.dk':'dLocal Go: API Key','p.ds':'dLocal Go: Secret Key','p.note':'Suas chaves viajam criptografadas e só o seu assistente as usa para criar links de pagamento. Nunca guardamos dados de cartão.',
+      's.tel':'Telefone (Voz Total)','t.num':'Já tem um número para o assistente?','t.numPh':'Se não, deixe em branco e escolhemos juntos','t.der':'Para qual número passa as ligações que precisam de uma pessoa?',
+      's.gem':'Chave do Google Gemini (opcional)','g.hint':'Seu assistente usa o Gemini do Google. Se tiver sua própria chave gratuita (aistudio.google.com → Get API key), cole aqui; se não, usamos a da DM Global e ajudo você a criar depois.','g.key':'Chave do Gemini',
+      's.ayuda':'Falta algo ou precisa de ajuda?','ay.t':'Conte o que não conseguiu preencher','send':'Enviar e criar meu assistente','fine':'Ao enviar, crio seu assistente em modo de teste e escrevo para você por e-mail. Ativamos para seus clientes quando confirmarmos o pagamento.',
+      'ok.t':'Pronto! Já pode testar o seu assistente','ok.p':'Enviei um e-mail com tudo. Teste agora:','ok.n':'Ativamos para o seu site e o seu telefone quando confirmarmos o pagamento. Se quiser mudar algo, responda o e-mail.',
+      'e.falta':'Falta preencher: ','e.red':'Não consegui enviar o formulário. Tente de novo ou escreva para hola@dmglobal.tech','e.lim':'Muitos envios seguidos. Aguarde um pouco ou escreva para hola@dmglobal.tech',
+      'campos':{ 'nombre':'nome do negócio','zona_horaria':'país','servicios':'pelo menos um serviço','horarios':'horários','email de contacto':'seu e-mail' } },
+    en: { 'h.who':'Olivia · setup','h.sub':'DM Global voice agent','intro.t':'Let’s set up your voice agent','intro.p':'I’m Olivia. With these details I build your assistant and get it ready to test right away. It takes about 10 minutes. If you don’t have something at hand, leave it blank and tell me below: we’ll complete it together or Angie will ask you for it.',
+      's.plan':'Your plan','plan.web':'Voz Web · button on your website','plan.total':'Voz Total · phone and web','s.contact':'Your details','c.nombre':'Full name','c.email':'Email','c.wa':'WhatsApp (with country code)','c.pais':'Business country',
+      's.neg':'Your business','n.nombre':'Business name','n.rubro':'Industry','n.rubroPh':'Beauty, clinic, barber…','n.dir':'Address','n.sitio':'Website (where the button goes)','n.info':'What the assistant should know','n.infoPh':'Parking, directions, what to bring, FAQs, policies…','n.medios':'Payment methods you accept','n.mediosPh':'Cash, debit, credit, transfer…',
+      's.agente':'Your assistant','a.nombre':'Assistant name','a.voz':'Voice','a.vozF':'Female','a.vozM':'Male','a.trato':'Spanish form of address','a.idiomas':'Which languages does it speak?',
+      's.hor':'Opening hours','h.hint':'Tick the days you’re open. If you close for lunch, add a second slot.','h.add':'+ slot','dias':['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'],
+      's.srv':'Services','srv.hint':'What your customers can book. "Pay upfront" means the booking is confirmed once they pay the link.','srv.add':'+ Add service','srv.n':'Service','srv.d':'Duration (min)','srv.p':'Price','srv.pp':'Pay upfront','srv.desc':'Short description (optional)','srv.del':'Remove',
+      'pro.t':'Staff (one per line, optional)','pro.ph':'Carla\nMariana','r.horas':'Changes and cancellations up to (hours before)','r.pol':'Cancellation policy (optional)',
+      's.agenda':'Calendar','ag.int':'DM Global calendar (I email you every booking)','ag.pla':'Google Sheet','ag.gc':'Google Calendar','ag.gcId':'Account email or calendar ID','ag.gcNote':'I’ll write to you to share it with our service account. Meanwhile the assistant uses the DM Global calendar.','ag.plaNote':'I’ll create the sheet and share it with you. Meanwhile the assistant uses the DM Global calendar.','ag.calKey':'Cal.com API key (Settings → Developer → API keys)','ag.calNote':'I’ll finish linking each service to its event type. Meanwhile the assistant uses the DM Global calendar.','av.email':'Email for booking notices','av.ph':'If it’s the same as above, leave it blank',
+      's.pagos':'Upfront payments (optional)','p.hint':'Only if you want some services paid when booking. Otherwise leave it blank: customers pay on site.','p.mp':'Mercado Pago: production Access Token','p.dk':'dLocal Go: API Key','p.ds':'dLocal Go: Secret Key','p.note':'Your keys travel encrypted and are only used by your assistant to create payment links. We never store card details.',
+      's.tel':'Phone (Voz Total)','t.num':'Do you already have a number for the assistant?','t.numPh':'If not, leave blank and we’ll choose one together','t.der':'Which number should calls that need a person go to?',
+      's.gem':'Google Gemini key (optional)','g.hint':'Your assistant uses Google’s Gemini. If you have your own free key (aistudio.google.com → Get API key), paste it here; otherwise we use DM Global’s and I’ll help you create one later.','g.key':'Gemini key',
+      's.ayuda':'Missing something or need help?','ay.t':'Tell me what you couldn’t fill in','send':'Send and create my assistant','fine':'When you send it, I create your assistant in test mode and email you. We turn it on for your customers once we confirm the payment.',
+      'ok.t':'Done! You can test your assistant now','ok.p':'I emailed you everything. Try it now:','ok.n':'We’ll turn it on for your website and phone once we confirm the payment. To change anything, just reply to the email.',
+      'e.falta':'Missing: ','e.red':'I couldn’t send the form. Try again or email hola@dmglobal.tech','e.lim':'Too many attempts. Wait a while or email hola@dmglobal.tech',
+      'campos':{ 'nombre':'business name','zona_horaria':'country','servicios':'at least one service','horarios':'opening hours','email de contacto':'your email' } }
+  };
+  var $ = function (s, r) { return (r || document).querySelector(s); };
+  var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
+  var lang = 'es';
+  function t(k) { return (I[lang] || I.es)[k]; }
+  var KD = ['lun','mar','mie','jue','vie','sab','dom'];
+
+  function diaHTML(i) {
+    var abierto = i < 5;
+    return '<div class="dia" data-d="' + KD[i] + '"><label class="chk"><input type="checkbox" ' + (abierto ? 'checked' : '') + '> <span class="dn"></span></label>' +
+      '<div class="r"><input type="time" value="09:00" aria-label="desde"> – <input type="time" value="' + (i === 5 ? '13:00' : '18:00') + '" aria-label="hasta">' +
+      '<span class="r2" hidden> · <input type="time" value="14:00" aria-label="desde"> – <input type="time" value="19:00" aria-label="hasta"></span> <button type="button" class="add mas" style="padding:6px 10px"></button></div></div>';
+  }
+  $('#dias').innerHTML = [0,1,2,3,4,5,6].map(diaHTML).join('');
+  $$('#dias .mas').forEach(function (b) { b.addEventListener('click', function () { var r2 = b.parentNode.querySelector('.r2'); r2.hidden = !r2.hidden; }); });
+  if (true) { var sab = $('#dias [data-d=sab] input[type=checkbox]'); sab.checked = true; }
+
+  function filaServicio() {
+    var d = document.createElement('div'); d.className = 'fila';
+    d.innerHTML = '<label class="f"><span class="l-n"></span><input name="s_n"></label><label class="f"><span class="l-d"></span><input name="s_d" type="number" min="5" step="5" value="30"></label>' +
+      '<label class="f"><span class="l-p"></span><input name="s_p" inputmode="decimal"></label><div style="display:grid;gap:6px"><label class="pp"><input type="checkbox" name="s_pp"> <span class="l-pp"></span></label><button type="button" class="del"></button></div>' +
+      '<label class="f desc"><span class="l-desc"></span><input name="s_desc"></label>';
+    d.querySelector('.del').addEventListener('click', function () { if ($$('#srv .fila').length > 1) d.remove(); });
+    $('#srv').appendChild(d); textosFilas();
+  }
+  function textosFilas() {
+    $$('#srv .fila').forEach(function (f) {
+      f.querySelector('.l-n').textContent = t('srv.n'); f.querySelector('.l-d').textContent = t('srv.d'); f.querySelector('.l-p').textContent = t('srv.p');
+      f.querySelector('.l-pp').textContent = t('srv.pp'); f.querySelector('.l-desc').textContent = t('srv.desc'); f.querySelector('.del').textContent = t('srv.del');
+    });
+  }
+  filaServicio(); filaServicio();
+  $('#addSrv').addEventListener('click', filaServicio);
+
+  function idioma(l) {
+    lang = I[l] ? l : 'es';
+    document.documentElement.lang = lang === 'pt' ? 'pt-BR' : lang;
+    $$('[data-i18n]').forEach(function (e) { var v = t(e.getAttribute('data-i18n')); if (typeof v === 'string') e.textContent = v; });
+    $$('[data-i18n-ph]').forEach(function (e) { e.placeholder = t(e.getAttribute('data-i18n-ph')); });
+    $$('.langs button').forEach(function (b) { b.setAttribute('aria-current', String(b.dataset.lang === lang)); });
+    $$('#dias .dia').forEach(function (d, i) { d.querySelector('.dn').textContent = t('dias')[i]; d.querySelector('.mas').textContent = t('h.add'); });
+    textosFilas();
+  }
+  $$('.langs button').forEach(function (b) { b.addEventListener('click', function () { idioma(b.dataset.lang); }); });
+
+  function secciones() {
+    var ag = ($('input[name=agenda]:checked') || {}).value;
+    $$('.sec').forEach(function (s) { s.classList.toggle('on', s.dataset.sec === ag); });
+    $('#telSet').hidden = ($('input[name=plan]:checked') || {}).value !== 'voz_total';
+  }
+  $$('input[name=agenda], input[name=plan]').forEach(function (r) { r.addEventListener('change', secciones); });
+
+  // Datos que llegan en el enlace (Angie u Olivia pueden mandarlo ya completado)
+  var q = new URL(location.href).searchParams;
+  var pre = { c_nombre: q.get('nombre'), c_email: q.get('email'), c_wa: q.get('whatsapp'), n_nombre: q.get('negocio'), pais: q.get('pais') };
+  Object.keys(pre).forEach(function (k) { if (pre[k]) { var e = $('[name=' + k + ']'); if (e) e.value = pre[k]; } });
+  if (q.get('plan') === 'voz_total') $('input[name=plan][value=voz_total]').checked = true;
+  var nav = (navigator.language || 'es').slice(0, 2);
+  idioma(q.get('lang') || (I[nav] ? nav : (q.get('pais') === 'BR' ? 'pt' : 'es')));
+  if (!q.get('pais') && /^pt/.test(navigator.language || '')) $('[name=pais]').value = 'BR';
+  secciones();
+
+  function v(n) { var e = $('[name=' + n + ']'); return e ? e.value.trim() : ''; }
+  function datos() {
+    var horarios = {};
+    $$('#dias .dia').forEach(function (d) {
+      var ts = $$('input[type=time]', d); var r2 = !d.querySelector('.r2').hidden;
+      horarios[d.dataset.d] = { abierto: d.querySelector('input[type=checkbox]').checked, rangos: [[ts[0].value, ts[1].value]].concat(r2 ? [[ts[2].value, ts[3].value]] : []) };
+    });
+    var servicios = $$('#srv .fila').map(function (f) {
+      return { nombre: f.querySelector('[name=s_n]').value.trim(), duracion: f.querySelector('[name=s_d]').value, precio: f.querySelector('[name=s_p]').value, pago_previo: f.querySelector('[name=s_pp]').checked, descripcion: f.querySelector('[name=s_desc]').value.trim() };
+    }).filter(function (s) { return s.nombre; });
+    var ag = $('input[name=agenda]:checked').value;
+    return {
+      idioma_formulario: lang, web_empresa: v('web_empresa'), plan: $('input[name=plan]:checked').value, pais: v('pais'),
+      contacto: { nombre: v('c_nombre'), email: v('c_email'), whatsapp: v('c_wa') },
+      negocio: { nombre: v('n_nombre'), rubro: v('n_rubro'), direccion: v('n_dir'), sitio: v('n_sitio'), info: v('n_info'), medios_pago: v('n_medios') },
+      agente: { nombre: v('a_nombre'), voz: v('a_voz'), trato: v('a_trato') },
+      idiomas: $$('input[name=idiomas]:checked').map(function (c) { return c.value; }),
+      horarios: horarios, servicios: servicios, profesionales: v('pros').split('\n').map(function (s) { return s.trim(); }).filter(Boolean),
+      reglas: { horas_cambios: v('r_horas'), politica: v('r_pol') },
+      agenda: { tipo: ag, calendario: v('gc_cal'), calcom_api_key: v('cal_key') },
+      avisos: { email: v('av_email') },
+      pagos: { mercadopago: v('mp'), dlocal_key: v('dl_key'), dlocal_secret: v('dl_secret') },
+      telefono: { numero: v('t_num'), derivacion: v('t_der') },
+      gemini_key: v('gem'), ayuda: v('ayuda')
+    };
+  }
+  function error(m) { var e = $('#err'); e.textContent = m; e.hidden = !m; if (m) e.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+
+  $('#f').addEventListener('submit', function (ev) {
+    ev.preventDefault(); error('');
+    var d = datos();
+    var faltan = [];
+    if (!d.contacto.nombre) faltan.push(t('c.nombre'));
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(d.contacto.email)) faltan.push(t('c.email'));
+    if (!d.negocio.nombre) faltan.push(t('n.nombre'));
+    if (!d.servicios.length) faltan.push(t('campos').servicios);
+    if (faltan.length) return error(t('e.falta') + faltan.join(', '));
+    var b = $('#send'); b.disabled = true;
+    fetch('/alta', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(d) })
+      .then(function (r) { return r.json().then(function (j) { return { s: r.status, j: j }; }); })
+      .then(function (x) {
+        if (x.s === 200 && x.j.ok) {
+          $('#f').hidden = true; $('#ok').hidden = false;
+          var a = $('#okDemo'); a.href = x.j.demo || '#'; a.textContent = x.j.demo || '';
+          window.scrollTo({ top: 0, behavior: 'smooth' }); return;
+        }
+        if (x.s === 429) return error(t('e.lim'));
+        if (x.j && x.j.faltan) return error(t('e.falta') + x.j.faltan.map(function (k) { return t('campos')[k] || k; }).join(', '));
+        error(t('e.red'));
+      })
+      .catch(function () { error(t('e.red')); })
+      .finally(function () { b.disabled = false; });
+  });
+})();
+</script>
+</body>
+</html>

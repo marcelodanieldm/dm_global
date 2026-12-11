@@ -37,8 +37,29 @@ export async function enviarLinkAlCliente({ negocio, turno, link, texto }) {
   return { enviado: true, canal: 'sms' };
 }
 
-/** Aviso al dueño o al equipo del negocio (WhatsApp por Twilio, si está configurado). */
+/** Email desde hola@dmglobal.tech: el servidor lo pasa a n8n (flujo VOZ-02), que lo envía con la casilla de DM Global. */
+export async function enviarEmail({ para, asunto, texto: cuerpo, responderA }) {
+  const url = process.env.VOZ_AVISOS_URL;
+  if (!url || !para) return false;
+  try {
+    const r = await fetch(url, {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ tipo: 'email', para, asunto, texto: cuerpo, responder_a: responderA || process.env.EMAIL_EQUIPO || 'hola@dmglobal.tech' }),
+      signal: AbortSignal.timeout(10000),
+    });
+    return r.ok;
+  } catch (e) {
+    console.error(`[email] ${e.message}`);
+    return false;
+  }
+}
+
+/** Aviso al dueño o al equipo del negocio: email (si tiene) y WhatsApp por Twilio (si está configurado). */
 export async function avisarNegocio(negocio, texto) {
+  if (negocio.avisos?.email) {
+    const asunto = `${negocio.agente?.nombre || 'Asistente'} · ${texto.replace(/^\W+/, '').slice(0, 70)}`;
+    enviarEmail({ para: negocio.avisos.email, asunto, texto: `${texto}\n\n— ${negocio.agente?.nombre || 'Tu asistente'} (agente de voz DM Global)` });
+  }
   const cfg = negocio.mensajes || {};
   if (!cfg.aviso_negocio_whatsapp || !cfg.whatsapp_desde) return false;
   try {
