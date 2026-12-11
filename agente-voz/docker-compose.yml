@@ -10,8 +10,11 @@ services:
       - -c
       - |
         set -e
-        rm -rf /app/* && cd /app
-        wget -qO- "$${CODIGO_URL}" | tar xz --strip-components=$${CODIGO_NIVELES:-2} "$${CODIGO_CARPETA}"
+        rm -rf /app/* /tmp/codigo /tmp/codigo.tgz && mkdir -p /tmp/codigo && cd /app
+        wget -O /tmp/codigo.tgz "$${CODIGO_URL}"
+        tar -xzf /tmp/codigo.tgz -C /tmp/codigo
+        cp -r /tmp/codigo/*/$${CODIGO_SUBCARPETA:-agente-voz}/. /app/
+        ls /app
         npm ci --omit=dev --no-audit --no-fund
         mkdir -p /datos/clientes /datos/data
         [ -f /datos/clientes/demo.json ] || cp clientes/demo.json /datos/clientes/
@@ -23,8 +26,7 @@ services:
       - CLIENTES_DIR=/datos/clientes
       - DATA_DIR=/datos/data
       - CODIGO_URL=${CODIGO_URL}
-      - CODIGO_CARPETA=${CODIGO_CARPETA}
-      - CODIGO_NIVELES=${CODIGO_NIVELES:-2}
+      - CODIGO_SUBCARPETA=${CODIGO_SUBCARPETA:-agente-voz}
       - GEMINI_API_KEY=${GEMINI_API_KEY}
       - GEMINI_MODELO=${GEMINI_MODELO:-gemini-3.8-live}
       - ADMIN_TOKEN=${ADMIN_TOKEN}
