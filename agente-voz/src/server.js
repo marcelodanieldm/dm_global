@@ -12,7 +12,7 @@ import { escaparXml, avisarNegocio, emitirEvento } from './avisos.js';
 import { verificarPago } from './pagos/index.js';
 import { aplicarPago } from './herramientas.js';
 import { almacenDe } from './almacen.js';
-import { crearSolicitud, solicitud, marcarAprobada, emailsAlta, emailActivacion } from './alta.js';
+import { crearSolicitud, solicitud, marcarAprobada, emailsAlta, emailActivacion, listarSolicitudes } from './alta.js';
 import { enviarEmail, retirarEmail } from './avisos.js';
 
 const RAIZ = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
@@ -255,6 +255,7 @@ async function administrar(req, res, id) {
     return responder(res, 401, { error: 'no autorizado' });
   }
   const dir = process.env.CLIENTES_DIR || 'clientes';
+  if (req.method === 'GET' && id === 'altas') return responder(res, 200, { altas: listarSolicitudes(PUBLIC_URL) });
   if (req.method === 'GET' && !id) return responder(res, 200, { clientes: negocios().map(n => ({ id: n.id, nombre: n.nombre, agenda: n.agenda?.tipo, telefono: n.telefono?.numero || null })) });
   if (!id) return responder(res, 405, { error: 'método no permitido' });
   const archivo = path.join(dir, `${id}.json`);

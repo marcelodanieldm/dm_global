@@ -222,3 +222,10 @@ export function emailActivacion(n, baseUrl, idioma) {
     texto: L.act(n.contacto?.nombre || '', n.nombre, `${baseUrl}/demo/${n.id}`, widget, n.plan === 'voz_total' ? L.tel : ''),
   };
 }
+
+export function listarSolicitudes(baseUrl) {
+  return Object.entries(leer()).map(([clave, s]) => ({
+    negocio_id: s.negocio_id, estado: s.estado, creado: s.creado, ayuda: s.ayuda,
+    demo: `${baseUrl}/demo/${s.negocio_id}`, aprobar: s.estado === 'aprobada' ? null : `${baseUrl}/alta/aprobar/${clave}`,
+  })).sort((a, b) => (a.creado < b.creado ? 1 : -1));
+}

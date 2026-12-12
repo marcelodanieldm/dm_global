@@ -49,6 +49,7 @@ export function retirarEmail(codigo) {
   const e = bandeja.get(codigo);
   bandeja.delete(codigo);
   if (!e || e.vence < Date.now()) return null;
+  console.log(`[email] n8n retiró el email para ${e.email.para}: ${e.email.asunto}`);
   return e.email;
 }
 
@@ -67,6 +68,7 @@ export async function enviarEmail({ para, asunto, texto: cuerpo, responderA }) {
       body: JSON.stringify({ codigo, servidor: process.env.PUBLIC_URL || '' }),
       signal: AbortSignal.timeout(15000),
     });
+    if (!r.ok) console.error(`[email] n8n respondió ${r.status} para ${para}`);
     return r.ok;
   } catch (e) {
     console.error(`[email] ${e.message}`);
