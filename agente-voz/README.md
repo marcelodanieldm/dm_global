@@ -100,12 +100,27 @@ Opcionales: `data-color="#0f766e"`, `data-posicion="izquierda"`, `data-texto="Ha
 ### Pagos
 Los avisos de pago de Mercado Pago y dLocal Go llegan solos a `https://voz.dmglobal.tech/pagos/mp/ID` y `/pagos/dlocal/ID` (el servidor los pone en cada link). Cada aviso se verifica consultando al proveedor antes de confirmar el turno.
 
-## Alta de clientes desde Olivia (n8n)
+## Alta de clientes (formulario de Olivia)
+
+Cómo entra un cliente nuevo:
+
+1. **Angie** cierra la venta, deriva al equipo para el link de pago y le pasa al cliente el formulario de alta, prellenado con lo que ya sabe: `https://voz.dmglobal.tech/alta?plan=voz_web|voz_total&nombre=&email=&whatsapp=&negocio=&pais=AR|BR|…&lang=es|pt|en`. Si al cliente se le complica, Angie le pide los datos en el chat y los deriva al equipo.
+2. **El cliente completa el formulario** (español, portugués o inglés): plan, contacto, negocio, nombre y voz del asistente, horarios, servicios con precio y duración, profesionales, reglas, agenda, cobros por adelantado, teléfono y su clave gratuita de Gemini. Las claves van solo ahí, nunca por chat.
+3. **Queda en modo prueba**: el asistente se crea al instante pero solo funciona en `https://voz.dmglobal.tech/demo/ID` (el botón no anda en otras webs y el teléfono queda cortado). El cliente recibe un email de Olivia con ese link.
+4. **El equipo recibe un email** en hola@dmglobal.tech con el resumen, lo que queda por hacer a mano (conectar Google Calendar, planilla o Cal.com; número de Twilio en Voz Total) y un **link de aprobación de un clic** (`/alta/aprobar/CLAVE`). Al aprobar, el asistente queda activo y el cliente recibe por email el código del botón para su web.
+5. **Olivia** (OPS-01) conoce este procedimiento: si faltan datos, se los pide al cliente por email o le pide a Angie que se los pida en su chat.
+
+Los emails salen desde hola@dmglobal.tech firmados por Olivia, a través del flujo **VOZ-02 · Emails de Olivia** de n8n (webhook `voz-avisos`, usa la credencial SMTP de Hostinger que ya existía). Para no dejar un relevo de correo abierto ni guardar claves en n8n, el servidor solo le manda a n8n un código de un solo uso; n8n busca el email en `https://voz.dmglobal.tech/correo/CODIGO` (dirección fija) y lo envía. El código vence a los 15 minutos. El archivo del flujo está en `n8n/VOZ-02-emails-olivia.json`.
+
+El formulario tiene límite de 5 envíos por hora por visitante y una trampa para robots.
+
+### Administración
 
 El servidor tiene una puerta de administración protegida con la clave `ADMIN_TOKEN`:
 
 | Acción | Pedido |
 |---|---|
+| Ver las altas recibidas, con su link de aprobación | `GET /admin/clientes/altas` |
 | Dar de alta o actualizar un negocio | `PUT /admin/clientes/ID` con el JSON del negocio |
 | Ver la lista | `GET /admin/clientes` |
 | Ver uno (las claves salen tapadas) | `GET /admin/clientes/ID` |
@@ -124,7 +139,7 @@ También se puede construir con el `Dockerfile` incluido.
 
 ## Pruebas hechas
 
-- 22 pruebas automáticas (`npm test`): horarios y feriados, doble reserva, profesionales, teléfonos dictados de distintas formas, pago previo con Mercado Pago, pago parcial, liberación de turnos impagos, reprogramación y cancelación con plazos, planilla de Google, conversión de audio del teléfono, firma de seguridad de Twilio (comparada con la librería oficial), llamada telefónica completa, botón web, sitios no autorizados y administración.
+- 24 pruebas automáticas (`npm test`), entre ellas el alta completa (formulario, modo prueba, aprobación y emails): horarios y feriados, doble reserva, profesionales, teléfonos dictados de distintas formas, pago previo con Mercado Pago, pago parcial, liberación de turnos impagos, reprogramación y cancelación con plazos, planilla de Google, conversión de audio del teléfono, firma de seguridad de Twilio (comparada con la librería oficial), llamada telefónica completa, botón web, sitios no autorizados y administración.
 - El botón probado en Chrome con micrófono simulado: captura la voz, reproduce la respuesta, muestra la conversación y el botón de pago.
 - **Probado en producción con Gemini real** (11/12/2026, voz.dmglobal.tech): una clienta simulada con voz generada pidió precio de la limpieza facial y turno el martes a la tarde; Sofía dio el precio y dos horarios, reservó con nombre y teléfono dictados y dio el código; después lo pasó al miércoles a la mañana, reservó un peeling (servicio con pago previo), lo canceló a pedido y cortó sola al despedirse.
 
@@ -145,7 +160,9 @@ También se puede construir con el `Dockerfile` incluido.
 - `ADMIN_TOKEN` (para que Olivia dé de alta clientes): está en las variables del proyecto `dmglobal-voz` en el Docker Manager.
 - La conexión con Gemini se hace directa por WebSocket, sin la librería de Google: la versión 3.9 de esa librería arma mal la dirección y Gemini responde 404.
 - El demo no tiene token de Mercado Pago: en los servicios con pago previo dice que el link se envía después. Para probar el cobro, cargar `MP_ACCESS_TOKEN_DEMO` en las variables del proyecto.
-- Falta para vender a un negocio: su archivo de configuración (por la administración), su clave gratuita de Gemini, su agenda compartida con la cuenta de servicio de Google y, si quiere teléfono, un número de Twilio apuntando a `https://voz.dmglobal.tech/twilio/voz?negocio=ID`.
+- Alta probada en producción (11/12/2026): formulario → negocio en modo prueba → emails de Olivia por VOZ-02 (ejecuciones correctas) → aprobación con un clic. Los dos negocios de prueba quedaron pausados.
+- Angie (VENTAS-01) y Olivia (OPS-01) ya tienen el procedimiento de alta en sus instrucciones (versiones publicadas "Alta agente de voz"). Probado: Angie pasa el formulario prellenado con los datos del cliente.
+- Sigue siendo manual: el link de pago de los planes de voz (lo manda el equipo; VENTAS-05 no tiene cobro automático para estos planes), conectar Google Calendar, planilla o Cal.com (compartir con la cuenta de servicio) y el número de Twilio apuntando a `https://voz.dmglobal.tech/twilio/voz?negocio=ID`.
 
 ## Archivos
 
@@ -157,4 +174,8 @@ También se puede construir con el `Dockerfile` incluido.
 - `src/pagos/` — Mercado Pago y dLocal Go.
 - `src/audio.js` — conversión de audio del teléfono.
 - `public/widget.js` — botón de voz para la web; `public/demo.html` — página de prueba.
+- `src/alta.js` — formulario de alta: arma el negocio, solicitudes, aprobación y textos de los emails.
+- `src/avisos.js` — emails (vía VOZ-02 de n8n) y avisos por WhatsApp.
+- `public/alta.html` — formulario de alta en tres idiomas; `public/promo.html` — página de promoción.
+- `n8n/VOZ-02-emails-olivia.json` — flujo de n8n que envía los emails.
 - `clientes/demo.json` — negocio de ejemplo.
